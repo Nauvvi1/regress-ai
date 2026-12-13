@@ -50,11 +50,13 @@ def cloud_run(p):
         env={k:os.environ[k] for k in ('PATH','LANG','LC_ALL','SSL_CERT_FILE','SSL_CERT_DIR','SYSTEMROOT','LD_LIBRARY_PATH') if k in os.environ}
         env.setdefault('SSL_CERT_FILE', certifi.where())
         env.update({'HOME':name,'TMPDIR':name,'XDG_CACHE_HOME':str(root/'cache'),'XDG_CONFIG_HOME':str(root/'config'),'XDG_DATA_HOME':str(root/'data'),'OPENMINION_HOME':name,'OPENMINION_DATA_ROOT':str(data),'REGRESSAI_PROVIDER':provider.name,provider.key_env:os.environ[provider.key_env],'PYTHONPATH':os.pathsep.join(dict.fromkeys([str(ROOT),*[str(Path(x).resolve()) for x in sys.path if x and Path(x).is_absolute()]])),'PYTHONUNBUFFERED':'1'})
+        debug = not rate_limit.hosted() and os.getenv("REGRESSAI_DEBUG") == "1"
+        if debug: env["REGRESSAI_DEBUG"] = "1"
         try:
             # Vercel and the supported macOS local preview are POSIX. Kill the worker
             # process group on timeout, so no SDK subprocess survives the request.
             args=[sys.executable,'-m','regressai.cloud_worker']
-            with subprocess.Popen(args,cwd=name,env=env,stdin=subprocess.PIPE,text=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True) as proc:
+            with subprocess.Popen(args,cwd=name,env=env,stdin=subprocess.PIPE,text=True,stdout=subprocess.DEVNULL,stderr=None if debug else subprocess.DEVNULL,start_new_session=True) as proc:
                 try:
                     proc.communicate(json.dumps({'goal':p.goal,'target':p.target,'baseline':p.baseline,'depth':p.depth}),timeout=235)
                 except subprocess.TimeoutExpired:

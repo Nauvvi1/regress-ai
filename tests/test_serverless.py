@@ -129,3 +129,52 @@ def test_provider_auto_selection_and_invalid(monkeypatch):
     monkeypatch.setenv('REGRESSAI_PROVIDER','invalid')
     with pytest.raises(ValueError):selected_provider()
     assert not serverless.cloud_ready()
+
+
+def test_versioned_frontend_and_depth(monkeypatch):
+    import hashlib, re
+    from pathlib import Path
+    monkeypatch.setattr(serverless,'cloud_ready',lambda:True)
+    monkeypatch.setattr(serverless.rate_limit,'reserve',lambda request:None)
+    monkeypatch.setattr(serverless,'cloud_run',lambda p:{'depth':p.depth})
+    with TestClient(app) as c:
+        root=c.get('/')
+        assert 'no-cache' in root.headers['cache-control']
+        for name in ('style.css','app.js'):
+            asset=c.get('/static/'+name)
+            digest=hashlib.sha256(asset.content).hexdigest()[:12]
+            assert '/static/'+name+'?v='+digest in root.text
+        assert c.post('/api/runs',json={'mode':'agent','depth':'quick'}).json()=={'depth':'quick'}
+        assert c.post('/api/runs',json={'mode':'agent','depth':'invalid'}).status_code==400
+
+def test_worker_quick_budget(monkeypatch,tmp_path):
+    class Agent:
+        def __init__(self,**opts):self.fn=opts['tools'][0]
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+        def run(self,goal,timeout_seconds):
+            self.fn(['invalid', 'get:/products/1','get:/products/1','get:/health','get:/products'])
+            return types.SimpleNamespace(metadata={},run_id='stub')
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent,tool=lambda **kw:lambda f:f))
+    monkeypatch.setattr(cloud_worker,'version',lambda _: '0.1.25')
+    result=cloud_worker.execute('contracts',TARGET,BASELINE,tmp_path,'quick')
+    assert result['status']=='completed' and len(result['checks'])==2
+    assert [c['name'] for c in result['checks']]==['contract:/products/1','contract:/health']
+
+
+def test_worker_retries_missing_tool(monkeypatch,tmp_path):
+    sessions=[]
+    class Agent:
+        def __init__(self,**opts):
+            self.fn=opts['tools'][0];sessions.append(opts['session_id'])
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+        def run(self,goal,timeout_seconds):
+            if len(sessions)==2: self.fn(['get:/products/1'])
+            return types.SimpleNamespace(metadata={'llm_calls_count':'1'},run_id='stub')
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent,tool=lambda **kw:lambda f:f))
+    monkeypatch.setattr(cloud_worker,'version',lambda _: '0.1.25')
+    result=cloud_worker.execute('contracts',TARGET,BASELINE,tmp_path,'quick')
+    assert result['status']=='completed' and len(result['checks'])==1
+    assert len(set(sessions))==2 and result['model']['attempts']==2
+    assert result['model']['usage']['llm_calls_count']=='2'
