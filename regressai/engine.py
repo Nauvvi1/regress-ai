@@ -35,11 +35,17 @@ def replace_secret(value,secret):
     return value
 
 class Engine:
-    def __init__(self,target,baseline='',spec_path='/openapi.json',token='',notify=lambda _:None):
-        self.target=allowed_target(target); self.baseline=allowed_target(baseline) if baseline else ''
-        self.lab=self.target in (DEFAULT_TARGET,DEFAULT_BASELINE)
+    def __init__(self,target,baseline='',spec_path='/openapi.json',token='',notify=lambda _:None, *, client=None, lab_urls=None):
+        self.lab_urls=tuple(lab_urls or (DEFAULT_TARGET,DEFAULT_BASELINE))
+        def validate(url):
+            if lab_urls is not None:
+                if url not in self.lab_urls: raise ValueError('Only the isolated demo lab is permitted.')
+                return url
+            return allowed_target(url)
+        self.target=validate(target); self.baseline=validate(baseline) if baseline else ''
+        self.lab=self.target in self.lab_urls
         self.spec_path=safe_path(spec_path); self.token=token; self.notify=notify
-        self.client=httpx.Client(timeout=8,follow_redirects=False,trust_env=False)
+        self.client=client if client is not None else httpx.Client(timeout=8,follow_redirects=False,trust_env=False)
         self.spec={}; self.operations={}; self.events=[]; self.requests=[]; self.checks=[]; self.findings=[]; self.run_id=uuid.uuid4().hex; self.started=now(); self._count=0; self._raw={}
     def close(self): self.client.close()
     def log(self,kind,message):
@@ -47,7 +53,7 @@ class Engine:
     def fetch(self,base,method,path,body=None,key='',namespace='main',record=True):
         safe_path(path); self._count+=1
         if self._count>MAX_REQUESTS: raise RuntimeError('HTTP request budget exhausted')
-        if method not in ('GET','POST') or (method!='GET' and base not in (DEFAULT_TARGET,DEFAULT_BASELINE)): raise ValueError('External targets are GET-only; writes are limited to the fictional lab.')
+        if method not in ('GET','POST') or (method!='GET' and base not in self.lab_urls): raise ValueError('External targets are GET-only; writes are limited to the fictional lab.')
         headers={'Accept':'application/json','X-Lab-Run':self.run_id+'-'+hashlib.sha256(namespace.encode()).hexdigest()[:16]}
         if self.token and base==self.target and not self.lab: headers['Authorization']='Bearer '+self.token
         if key: headers['Idempotency-Key']=key
@@ -133,7 +139,7 @@ class Engine:
             self.findings.append(finding); self.log('FINDING',finding['id']+' '+finding['title'])
         return result
     def scenario(self,name):
-        if not self.lab or (self.baseline and self.baseline not in (DEFAULT_TARGET,DEFAULT_BASELINE)): raise ValueError('Business scenarios are only enabled in the isolated lab.')
+        if not self.lab or (self.baseline and self.baseline not in self.lab_urls): raise ValueError('Business scenarios are only enabled in the isolated lab.')
         if name not in SCENARIOS: raise ValueError('Unknown scenario')
         category,endpoint,func=SCENARIOS[name]
         def one(base,ns):
@@ -176,7 +182,7 @@ SCENARIOS={
 
 def custom_sequence(engine, title, steps_json, assertion_json):
     """Model-authored lab scenario, independently evaluated and replayed."""
-    if not engine.lab or (engine.baseline and engine.baseline not in (DEFAULT_TARGET,DEFAULT_BASELINE)): raise ValueError('Custom sequences require the fictional lab')
+    if not engine.lab or (engine.baseline and engine.baseline not in engine.lab_urls): raise ValueError('Custom sequences require the fictional lab')
     steps=json.loads(steps_json); assertion=json.loads(assertion_json)
     if not isinstance(steps,list) or not 1<=len(steps)<=6: raise ValueError('Supply 1–6 steps')
     if not isinstance(assertion,dict) or set(assertion)!={'left','op','right'} or assertion['op'] not in ('eq','ne'): raise ValueError('Assertion requires left, op (eq/ne), right')

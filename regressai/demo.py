@@ -81,4 +81,9 @@ def make_shop(broken: bool):
     def health(): return {'status':'ok'}
     return shop
 
-app.mount('/v1',make_shop(False)); app.mount('/v2',make_shop(True))
+def make_lab():
+    lab = FastAPI(title='RegressAI isolated demo lab', docs_url=None)
+    lab.mount('/v1',make_shop(False)); lab.mount('/v2',make_shop(True))
+    return lab
+
+app = make_lab()

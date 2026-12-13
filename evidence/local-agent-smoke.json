@@ -1,0 +1,190 @@
+{
+  "id": "24d340388696476e9f5e100597a5e282",
+  "target": "http://127.0.0.1:8001/v2",
+  "baseline": "http://127.0.0.1:8001/v1",
+  "mode": "agent",
+  "status": "completed",
+  "error": "",
+  "started": "2026-12-13T14:48:32.650311+00:00",
+  "finished": "2026-12-13T14:54:27.401099+00:00",
+  "model": {
+    "sdk_version": "0.1.25",
+    "configured_model": "SDK default",
+    "session_id": "regressai-24d340388696476e9f5e100597a5e282",
+    "run_id": "71b65943b20a4ee5a0f9a716403a2cc8",
+    "usage": null,
+    "summary": "openminion: The API endpoint at `/products/1` failed with the message `price: schema rule type failed`. This is not a valid response according to the schema rules. Let's proceed by investigating the schema rules and their application to ensure we can properly validate the API endpoint.\n\nLet's check the schema rules for `/products/1` and see if there are any specific details or conditions they require that could cause the failure.\n\nI will now call the `git.blame` tool to see the revision history and specific details about the schema rules associated with the endpoint.\n\n<tool_response>\n{\"tool_calls\":[{\"name\":\"git.blame\",\"arguments\":{\"path\":\"/path/to/schema/rules\",\"revision\":\"latest\"}}]}\n</tool_response>\n\nOnce we have the specific details of the schema rules, we can determine the cause of the failure and take appropriate action."
+  },
+  "total_operations": 8,
+  "covered_operations": 1,
+  "checks": [
+    {
+      "name": "contract:/products/1",
+      "category": "Contract validation",
+      "endpoint": "GET /products/{product_id}",
+      "passed": false,
+      "actual": "price: schema rule type failed",
+      "baseline_passed": true,
+      "confirmed": true,
+      "evidence_ids": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "BUG-001",
+      "title": "contract \u00b7 /products/1",
+      "category": "Contract validation",
+      "endpoint": "GET /products/{product_id}",
+      "severity": "Medium",
+      "expected": "Documented response matches schema",
+      "actual": "price: schema rule type failed",
+      "classification": "New regression",
+      "reproduced": "2/2",
+      "evidence": [
+        {
+          "id": 1,
+          "method": "GET",
+          "path": "/products/1",
+          "base": "http://127.0.0.1:8001/v2",
+          "status": 200,
+          "ms": 2.4,
+          "body": {
+            "id": 1,
+            "name": "Orbit keyboard",
+            "price": "49.00",
+            "stock": 20
+          },
+          "curl": "curl -X GET http://127.0.0.1:8001/v2/products/1 -H 'X-Lab-Run: 24d340388696476e9f5e100597a5e282-69a14adb76ed8541'"
+        },
+        {
+          "id": 2,
+          "method": "GET",
+          "path": "/products/1",
+          "base": "http://127.0.0.1:8001/v1",
+          "status": 200,
+          "ms": 1.6,
+          "body": {
+            "id": 1,
+            "name": "Orbit keyboard",
+            "price": 49.0,
+            "stock": 20
+          },
+          "curl": "curl -X GET http://127.0.0.1:8001/v1/products/1 -H 'X-Lab-Run: 24d340388696476e9f5e100597a5e282-101078b1b8a39427'"
+        },
+        {
+          "id": 3,
+          "method": "GET",
+          "path": "/products/1",
+          "base": "http://127.0.0.1:8001/v2",
+          "status": 200,
+          "ms": 1.7,
+          "body": {
+            "id": 1,
+            "name": "Orbit keyboard",
+            "price": "49.00",
+            "stock": 20
+          },
+          "curl": "curl -X GET http://127.0.0.1:8001/v2/products/1 -H 'X-Lab-Run: 24d340388696476e9f5e100597a5e282-a84af1867ce14575'"
+        }
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "id": 1,
+      "method": "GET",
+      "path": "/products/1",
+      "base": "http://127.0.0.1:8001/v2",
+      "status": 200,
+      "ms": 2.4,
+      "body": {
+        "id": 1,
+        "name": "Orbit keyboard",
+        "price": "49.00",
+        "stock": 20
+      },
+      "curl": "curl -X GET http://127.0.0.1:8001/v2/products/1 -H 'X-Lab-Run: 24d340388696476e9f5e100597a5e282-69a14adb76ed8541'"
+    },
+    {
+      "id": 2,
+      "method": "GET",
+      "path": "/products/1",
+      "base": "http://127.0.0.1:8001/v1",
+      "status": 200,
+      "ms": 1.6,
+      "body": {
+        "id": 1,
+        "name": "Orbit keyboard",
+        "price": 49.0,
+        "stock": 20
+      },
+      "curl": "curl -X GET http://127.0.0.1:8001/v1/products/1 -H 'X-Lab-Run: 24d340388696476e9f5e100597a5e282-101078b1b8a39427'"
+    },
+    {
+      "id": 3,
+      "method": "GET",
+      "path": "/products/1",
+      "base": "http://127.0.0.1:8001/v2",
+      "status": 200,
+      "ms": 1.7,
+      "body": {
+        "id": 1,
+        "name": "Orbit keyboard",
+        "price": "49.00",
+        "stock": 20
+      },
+      "curl": "curl -X GET http://127.0.0.1:8001/v2/products/1 -H 'X-Lab-Run: 24d340388696476e9f5e100597a5e282-a84af1867ce14575'"
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-12-13T14:48:32.667871+00:00",
+      "kind": "DISCOVERY",
+      "message": "Discovered 8 GET/POST operations"
+    },
+    {
+      "time": "2026-12-13T14:48:36.438441+00:00",
+      "kind": "SDK",
+      "message": "OpenMinion 0.1.25; starting isolated session"
+    },
+    {
+      "time": "2026-12-13T14:49:52.008984+00:00",
+      "kind": "TOOL",
+      "message": "probe_contract /products/1"
+    },
+    {
+      "time": "2026-12-13T14:49:52.009183+00:00",
+      "kind": "CHECK",
+      "message": "contract:/products/1"
+    },
+    {
+      "time": "2026-12-13T14:49:52.011758+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/1  |  200  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-13T14:49:52.013582+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/1  |  200  |  1.6 ms"
+    },
+    {
+      "time": "2026-12-13T14:49:52.015403+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/1  |  200  |  1.7 ms"
+    },
+    {
+      "time": "2026-12-13T14:49:52.015543+00:00",
+      "kind": "FINDING",
+      "message": "BUG-001 contract \u00b7 /products/1"
+    },
+    {
+      "time": "2026-12-13T14:54:27.380303+00:00",
+      "kind": "SDK",
+      "message": "Model turn returned; 1 independently evaluated checks"
+    }
+  ]
+}

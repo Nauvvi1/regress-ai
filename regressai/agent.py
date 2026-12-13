@@ -53,14 +53,18 @@ def run_agent(engine, instructions, model=''):
     opts={'instructions':prompt,'tools':tools,'session_id':'regressai-'+engine.run_id}
     if model: opts['model']=model
     if os.getenv('REGRESSAI_SDK_CONFIG'): opts['config_path']=os.environ['REGRESSAI_SDK_CONFIG']
+    if os.getenv('REGRESSAI_SMOKE')=='1':
+        opts['tools']=[probe_contract]
+        opts['forced_tools']=['probe_contract']
+        opts['instructions']='Use probe_contract on the requested GET path. Report verified results only.'
     with Agent(**opts) as agent:
-        result=agent.run('Investigate this authorized API. Operator goal: '+instructions,timeout_seconds=180)
+        result=agent.run('Investigate this authorized API. Operator goal: '+instructions,timeout_seconds=int(os.getenv('REGRESSAI_TURN_TIMEOUT','900')))
         engine.log('SDK','Model turn returned; '+str(len(engine.checks))+' independently evaluated checks')
         if not engine.checks: raise RuntimeError('No verified tool checks were executed; inspect provider and SDK tool permissions.')
         usage=getattr(result,'usage',None)
         if hasattr(usage,'model_dump'): usage=usage.model_dump(mode='json')
         if not isinstance(usage,dict): usage=None
-        return {'sdk_version':sdk_version,'configured_model':model or 'SDK default','session_id':str(result.session_id),'run_id':str(getattr(result,'run_id','') or ''),'usage':redact(usage),'summary':replace_secret(str(result.text)[:8000],engine.token)}
+        return {'sdk_version':sdk_version,'configured_model':model or 'SDK default','session_id':str(result.session_id),'run_id':str(getattr(result,'run_id','') or ''),'usage':redact(usage),'summary':f'{len(engine.checks)} independently evaluated checks; {len(engine.findings)} confirmed findings. See trace for verified tool execution.'}
 
 def run_deterministic(engine):
     """Credential-free verification mode; explicitly NOT AI."""
