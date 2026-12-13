@@ -7,6 +7,7 @@ from regressai import serverless, cloud_worker
 
 def test_hosted_demo_no_key(monkeypatch):
     monkeypatch.delenv('OPENROUTER_API_KEY',raising=False)
+    monkeypatch.delenv('GROQ_API_KEY',raising=False)
     monkeypatch.delenv('REGRESSAI_ACCESS_CODE',raising=False)
     with TestClient(app) as c:
         assert c.get('/').status_code==200
@@ -32,9 +33,9 @@ def test_reference_and_isolation():
     finally:e1.close();e2.close()
 
 
-def test_reject_unauthorized_and_ssrf():
+def test_public_fixture_and_ssrf():
     with TestClient(app) as c:
-        assert c.post('/api/runs',json={}).status_code==400
+        assert c.post('/api/runs',json={}).status_code==200
         for target in ('http://169.254.169.254','http://127.0.0.1:8001/v2','https://example.org','https://lab.regressai.invalid/v2/../v1'):
             assert c.post('/api/runs',json={'authorized':True,'target':target}).status_code==400
         assert c.post('/api/runs',json={'authorized':True,'baseline':'http://localhost'}).status_code==400
@@ -53,15 +54,15 @@ def test_cloud_gate_and_route(monkeypatch):
     monkeypatch.setattr(serverless,'cloud_run',fake)
     with TestClient(app) as c:
         data={'authorized':True,'mode':'agent','goal':'contracts'}
-        assert c.post('/api/runs',json=data).status_code==403
-        assert c.post('/api/runs',json={**data,'access_code':'test-only-code','goal':'arbitrary prompt'}).status_code==400
-        assert c.post('/api/runs',json={**data,'access_code':'test-only-code','model':'paid/model'}).status_code==400
-        assert c.post('/api/runs',json={**data,'access_code':'test-only-code'}).status_code==200
+        monkeypatch.setattr(serverless.rate_limit,'reserve',lambda request:None)
+        assert c.post('/api/runs',json={**data,'goal':'arbitrary prompt'}).status_code==400
+        assert c.post('/api/runs',json={**data,'model':'paid/model'}).status_code==400
+        assert c.post('/api/runs',json=data).status_code==200
     assert invoked==['contracts']
 
 
 def test_sdk_adapter_with_stub_not_real_llm(monkeypatch,tmp_path):
-    monkeypatch.setenv("REGRESSAI_PROVIDER", "openrouter")
+    monkeypatch.setenv('REGRESSAI_PROVIDER','openrouter')
     # Contract test only: no SDK installed, no model request, no evidence of real AI.
     class Agent:
         def __init__(self,**opts):
@@ -106,8 +107,9 @@ def test_groq_config_and_gate(monkeypatch,tmp_path):
     assert cfg['providers']['groq']['base_url']=='https://api.groq.com/openai/v1'
     assert 'fake-' not in json.dumps(cfg)
     monkeypatch.setattr(serverless,'cloud_run',lambda p:{'status':'completed'})
+    monkeypatch.setattr(serverless.rate_limit,'reserve',lambda request:None)
     with TestClient(app) as c:
-        data={'authorized':True,'mode':'agent','access_code':'test-code'}
+        data={'authorized':True,'mode':'agent'}
         config=c.get('/api/config').json()
         assert config['provider']=='groq' and config['model']=='qwen/qwen3.8-27b'
         assert c.post('/api/runs',json={**data,'model':'openrouter/free'}).status_code==400
