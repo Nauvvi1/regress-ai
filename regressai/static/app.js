@@ -1,26 +1,522 @@
 'use strict';
-const $=id=>document.getElementById(id); const icon=n=>`<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let config={},current=null,tab='overview',polling=false,runId=null,history=[];
-const HISTORY_KEY='regressai.vercel.reports.v2';
-function stored(){try{const v=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(v)?v:[]}catch{return []}}
-function saveReport(r){try{let rows=[r,...stored().filter(x=>x.id!==r.id)].slice(0,20);while(rows.length){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(rows));return}catch{rows.pop()}}}catch{} $('form-error').textContent='Browser storage unavailable. Export the report before closing.';$('form-error').classList.remove('hidden')}
-const xmlEsc=x=>esc(x).replace(/&#39;/g,'&apos;');
-function markdownReport(r){let lines=['# RegressAI run',`Mode: ${r.mode} | Status: ${r.status}`,`Target: ${r.target}`,`Reference: ${r.baseline||'None'}`,`Checks: ${r.checks.length} | Findings: ${r.findings.length}`,r.evidence_note||'',r.error||''];for(const f of r.findings){lines.push('',`## ${f.id} — ${f.title}`,`${f.severity} | ${f.classification}`,`Expected: ${f.expected}`,`Actual: ${f.actual}`,`Reproduced: ${f.reproduced}`);for(const q of f.evidence)lines.push(`- ${q.method} ${q.base}${q.path} (${q.status})`,'```sh',q.curl,'```')}return lines.join('\n')+'\n'}
-function exportLocal(r,fmt){let text,type;if(fmt==='json'){text=JSON.stringify(r,null,2);type='application/json'}else if(fmt==='md'){text=markdownReport(r);type='text/markdown'}else if(fmt==='html'){text='<!doctype html><meta charset="utf-8"><title>RegressAI report</title><pre style="white-space:pre-wrap;font:15px system-ui">'+esc(markdownReport(r))+'</pre>';type='text/html'}else if(fmt==='xml'){text='<?xml version="1.0" encoding="UTF-8"?><testsuite name="RegressAI" tests="'+r.checks.length+'" failures="'+r.checks.filter(c=>!c.passed).length+'" errors="0">'+r.checks.map(c=>'<testcase name="'+xmlEsc(c.name)+'" classname="'+xmlEsc(c.category)+'">'+(c.passed?'':'<failure message="'+xmlEsc(c.actual)+'">'+xmlEsc(c.actual)+'</failure>')+'</testcase>').join('')+'</testsuite>';type='application/xml'}else return;const u=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=u;a.download=`regressai-${r.id}.${fmt}`;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 
-async function api(url,options){const res=await fetch(url,options); if(!res.ok){let msg;try{msg=(await res.json()).detail}catch{msg=res.statusText}throw Error(typeof msg==='string'?msg:JSON.stringify(msg))}return res.json()}
-function demo(){ $('target').value=config.target||'http://127.0.0.1:8001/v2';$('baseline').value=config.baseline||'http://127.0.0.1:8001/v1';$('spec').value='/openapi.json';$('token').value='';$('authorized').checked=false;}
-function modeHint(){const agent=$('mode').value==='agent',cloud=!!config.serverless;$('model-label').classList.toggle('hidden',!agent||cloud);$('cloud-controls').classList.toggle('hidden',!cloud||!agent);$('instructions-label').classList.toggle('hidden',cloud);$('mode-hint').textContent=cloud?(agent?'OpenMinion selects up to four checks. Public AI runs are rate limited; trace appears when the batch finishes.':'Runs real in-process ASGI requests and deterministic assertions. No LLM or API key needed.'):(agent?'Requires configured OpenMinion and a tool-capable model. External targets are GET-only. Lab writes are isolated.':'Runs real HTTP requests and deterministic assertions. No LLM is used. External targets are GET-only.');}
-function empty(title,body,ico='activity'){return `<div class="empty">${icon(ico)}<h3>${esc(title)}</h3><p>${esc(body)}</p></div>`}
-function setTab(name){tab=name;document.querySelectorAll('[data-tab]').forEach(x=>{x.classList.toggle('active',x.dataset.tab===name);if(x.classList.contains('tab'))x.setAttribute('aria-selected',String(x.dataset.tab===name))});$('crumb').textContent={overview:'Overview',findings:'Findings',trace:'Agent trace',history:'Run history'}[name];$('sidebar').classList.remove('open');renderView();if(name==='history')refreshHistory()}
-function setStatus(s){const labels={ready:'Ready',running:'Running',completed:'Completed',failed:'Failed'};$('run-status').className='status '+s;$('run-status').innerHTML=`<span class="status-dot"></span>${labels[s]||esc(s)}`}
-function render(){const r=current;setStatus(r?.status||'ready');const done=r&&r.status!=='running';const checks=r?.checks||[],findings=r?.findings||[];$('m-checks').textContent=done?checks.length:'—';$('m-checks-sub').textContent=done?`${r.requests.length} HTTP requests`:'Awaiting execution';$('m-pass').textContent=done&&checks.length?`${(100*checks.filter(c=>c.passed).length/checks.length).toFixed(1)}%`:'—';$('m-bugs').textContent=done?findings.length:'—';$('m-cover').textContent=done?`${r.covered_operations}/${r.total_operations}`:'—';$('nav-count').textContent=findings.length;$('export').disabled=!done;$('run-description').textContent=r?`${r.mode==='agent'?'OpenMinion agent':'Deterministic QA (no AI)'} · ${r.status==='running'?'Execution in progress':new Date(r.started).toLocaleString()}`:'Results appear after an actual run.';renderView()}
-function renderView(){const v=$('view'),r=current;v.style.animation='none';void v.offsetWidth;v.style.animation='';if(tab==='history'){v.innerHTML=history.length?history.map(h=>`<button class="history-row" data-run="${esc(h.id)}">${icon('clock')}<span><strong>${esc(h.target)}</strong><small>${esc(new Date(h.started).toLocaleString())} · ${esc(h.mode)} · ${h.checks} checks</small></span><span class="pill">${h.findings} findings · ${esc(h.status)}</span>${icon('chevron')}</button>`).join(''):empty('No saved runs','Completed investigations will be stored here.','clock');return}if(!r){v.innerHTML=empty('Ready for the first investigation','Load the demo lab or configure an authorized target, then run a real investigation.');return}if(tab==='trace'){v.innerHTML=r.events?.length?`<div class="trace">${r.events.map(e=>`<div class="trace-line ${['ERROR','FINDING'].includes(e.kind)?'error-line':''}"><span class="trace-time">${esc(new Date(e.time).toLocaleTimeString())}</span><span class="trace-kind">${esc(e.kind)}</span><span class="trace-msg">${esc(e.message)}</span></div>`).join('')}</div>`:empty('Waiting for events','HTTP and tool execution will appear here.','terminal');if(r.status==='running'){let trace=v.querySelector('.trace');if(trace)trace.scrollTop=trace.scrollHeight}return}if(r.status==='running'){v.innerHTML=empty('Investigation running',config.serverless?'The trace is available when the serverless batch returns.':'Open Agent trace to follow live tool calls and HTTP requests.');return}const error=r.error?`<div class="error" style="margin-bottom:16px">${esc(r.error)}</div>`:'';if(tab==='findings'){v.innerHTML=error+(r.findings.length?r.findings.map(f=>`<details class="finding"><summary>${icon('bug')}<div><h3>${esc(f.title)}</h3><small>${esc(f.id)} · ${esc(f.endpoint)} · ${esc(f.classification)}</small></div><span class="pill ${esc(f.severity.toLowerCase())}">${esc(f.severity)}</span><span class="chev">${icon('chevron')}</span></summary><div class="finding-body"><div class="detail-grid"><div><small>Expected</small><p class="green-text">${esc(f.expected)}</p></div><div><small>Actual</small><p class="red-text">${esc(f.actual)}</p></div></div><small>Reproduced ${esc(f.reproduced)} · request evidence</small>${r.evidence_note?`<p class="hint">${esc(r.evidence_note)}</p>`:''}${f.evidence.map(e=>`<div class="evidence"><div class="evidence-top"><b>${esc(e.method)} ${esc(e.path)}</b><span class="pill">${e.status}</span><span>${esc(e.base)} · ${e.ms} ms</span><button class="text-btn copy" data-copy="${esc(e.curl)}">${icon('copy')} Copy cURL</button></div><pre>${esc(JSON.stringify(e.body,null,2))}</pre><pre>${esc(e.curl)}</pre></div>`).join('')}</div></details>`).join(''):empty('No confirmed findings','Only failures reproduced by the verification engine appear here.','shield'));return}
-const groups={};for(const c of r.checks){let g=groups[c.category]||[0,0];g[0]+=Number(c.passed);g[1]++;groups[c.category]=g}v.innerHTML=error+`<div class="overview-grid"><div class="result-panel"><h3>Test results</h3>${Object.entries(groups).map(([name,[p,t]])=>`<div class="bar-row"><div class="bar-label"><span>${esc(name)}</span><span>${p}/${t}</span></div><div class="bar-track"><div class="bar-fill" style="width:${100*p/t}%"></div></div></div>`).join('')||'<p class="hint">No verified checks.</p>'}</div><div class="result-panel"><h3>Regression summary</h3><div class="summary-row"><span>New regressions</span><b class="red-text">${r.findings.filter(f=>f.classification==='New regression').length}</b></div><div class="summary-row"><span>Existing / unbaselined</span><b>${r.findings.filter(f=>f.classification!=='New regression').length}</b></div><div class="summary-row"><span>HTTP requests</span><b>${r.requests.length}</b></div><div class="summary-row"><span>Duration</span><b>${((new Date(r.finished)-new Date(r.started))/1000).toFixed(1)} s</b></div><div class="summary-row"><span>Runtime</span><b>${esc(r.model?.sdk_version?'SDK '+r.model.sdk_version:r.mode==='agent'?'SDK run incomplete':'Deterministic')}</b></div></div></div>${r.model?`<div class="result-panel checks"><h3>Model summary</h3><p class="hint">Model interpretation; verified evidence remains authoritative.</p><div class="summary-text">${esc(r.model.summary)}</div></div>`:''}<div class="result-panel checks"><h3>Verified checks</h3>${r.checks.map(c=>`<div class="check-row"><span class="${c.passed?'green-text':'red-text'}">${icon(c.passed?'check':'bug')}</span><div>${esc(c.name)}<small>${esc(c.actual)}</small></div></div>`).join('')||'<p class="hint">No checks completed.</p>'}</div>`;}
-async function refreshHistory(){try{history=config.serverless?stored().map(r=>({...r,checks:r.checks.length,findings:r.findings.length})):await api('/api/runs');if(tab==='history')renderView()}catch(e){if(tab==='history')$('view').innerHTML=empty('History unavailable',e.message)}}
-async function poll(id){if(polling)return;polling=true;try{while(runId===id){current=await api('/api/runs/'+id);render();if(current.status!=='running')break;await new Promise(r=>setTimeout(r,850))}await refreshHistory()}catch(e){$('form-error').textContent=e.message;$('form-error').classList.remove('hidden')}finally{polling=false;$('start').disabled=false;$('start').innerHTML=icon('play')+'Run investigation'}}
-$('run-form').addEventListener('submit',async e=>{e.preventDefault();$('form-error').classList.add('hidden');$('start').disabled=true;$('start').innerHTML=icon('activity')+'Running…';try{const payload={target:$('target').value.trim(),baseline:$('baseline').value.trim(),spec_path:$('spec').value.trim(),instructions:$('instructions').value,token:$('token').value,mode:$('mode').value,model:config.serverless?'':$('model').value,authorized:config.serverless||$('authorized').checked};
-if(config.serverless){payload.goal=$('goal').value;current={status:'running',mode:payload.mode,events:[]};polling=true;setTab('trace');render();document.querySelector('.results').scrollIntoView({behavior:'smooth'});try{const result=await api('/api/runs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});current=result;runId=result.id;saveReport(result);setTab('overview');render();await refreshHistory()}catch(err){current=null;render();throw err}finally{polling=false;$('start').disabled=false;$('start').innerHTML=icon('play')+'Run investigation'}return;}
-const result=await api('/api/runs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});$('token').value='';runId=result.id;current={...result,mode:payload.mode,events:[]};setTab('trace');render();document.querySelector('.results').scrollIntoView({behavior:'smooth'});await poll(runId)}catch(err){$('form-error').textContent=err.message;$('form-error').classList.remove('hidden');$('start').disabled=false;$('start').innerHTML=icon('play')+'Run investigation'}});
-document.addEventListener('click',async e=>{const t=e.target.closest('[data-tab]');if(t)setTab(t.dataset.tab);const h=e.target.closest('[data-run]');if(h&&!polling){try{current=config.serverless?stored().find(r=>r.id===h.dataset.run):await api('/api/runs/'+h.dataset.run);if(!current)throw Error('Report not found');runId=current.id;setTab('overview');render()}catch(err){$('view').innerHTML=empty('Run unavailable',err.message)}}const c=e.target.closest('[data-copy]');if(c){try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent='Copied'}catch{c.textContent='Copy unavailable'}}});$('mode').addEventListener('change',modeHint);$('load-lab').addEventListener('click',demo);$('menu').addEventListener('click',()=>$('sidebar').classList.toggle('open'));$('export').addEventListener('change',e=>{if(e.target.value&&current?.id){if(config.serverless)exportLocal(current,e.target.value);else location.href=`/api/runs/${current.id}/export/${e.target.value}`;}e.target.value=''});
-(async()=>{try{config=await api('/api/config');$('sdk-dot').classList.add(config.sdk_installed?'green':'red');$('sdk-label').textContent=config.sdk_installed?'OpenMinion installed':'SDK not installed';if(config.serverless){$('environment-label').textContent='Serverless demo';$('cloud-note').classList.remove('hidden');$('token-label').classList.add('hidden');$('consent-label').classList.add('hidden');$('authorized').required=false;$('target').readOnly=true;$('baseline').readOnly=true;$('spec').readOnly=true;$('mode').value='deterministic';$('mode').querySelector('[value=agent]').disabled=!config.cloud_ready;$('sdk-label').textContent=config.cloud_ready?'Cloud AI configured':'Public QA demo';}else if(!config.sdk_installed)$('mode').value='deterministic';demo();modeHint();await refreshHistory();render()}catch(err){$('form-error').textContent=err.message;$('form-error').classList.remove('hidden');render()}})();
+const $ = (id) => document.getElementById(id);
+const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+}[ch]));
+
+const HISTORY_KEY = 'regressai.vercel.reports.v2';
+const GOAL_MAP = {
+  contracts: 'Response contracts',
+  lifecycle: 'Business logic',
+  validation: 'Edge cases',
+  explore: 'State consistency',
+};
+
+let config = {};
+let current = null;
+let history = [];
+let tab = 'overview';
+let environment = 'demo';
+let running = false;
+let initialized = false;
+
+function stored() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    const previous = JSON.parse(localStorage.getItem('regressai.vercel.reports.v3') || '[]');
+    const all = [...(Array.isArray(rows) ? rows : []), ...(Array.isArray(previous) ? previous : [])];
+    return [...new Map(all.map(r => [r.id, r])).values()].sort((a,b) => String(b.started).localeCompare(String(a.started))).slice(0,20);
+  } catch {
+    return [];
+  }
+}
+
+function saveReport(report) {
+  try {
+    const snapshot = {
+      ...report,
+      ui: {
+        environment,
+        scenario: $('scenario')?.value || 'ecommerce',
+        depth: $('depth').value,
+        instructions: $('instructions').value,
+        goal: $('goal').value,
+      },
+    };
+    let rows = [snapshot, ...stored().filter((item) => item.id !== snapshot.id)].slice(0, 20);
+    while (rows.length) {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(rows));
+        return;
+      } catch {
+        rows.pop();
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  $('form-error').textContent = 'Browser storage unavailable. Export the report before closing.';
+  $('form-error').classList.remove('hidden');
+}
+
+function refreshHistory() {
+  history = stored();
+  if (tab === 'history') renderView();
+}
+
+async function api(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    let message;
+    try {
+      message = (await response.json()).detail;
+    } catch {
+      message = response.statusText;
+    }
+    throw new Error(typeof message === 'string' ? message : JSON.stringify(message));
+  }
+  return response.json();
+}
+
+function setStatus(status) {
+  const label = { ready: 'Ready', running: 'Running', completed: 'Completed', failed: 'Failed' }[status] || status;
+  $('run-status').className = `status ${status}`;
+  $('run-status').innerHTML = `<span class="status-dot"></span>${label}`;
+}
+
+function modeHint() {
+  const mode = $('mode').value;
+  const depth = $('depth').value;
+  const envNote = $('env-note');
+  const runningOnDemo = environment === 'demo';
+  const cloud = !!config.serverless;
+
+  let hint = '';
+  if (mode === 'agent') {
+    hint = runningOnDemo
+      ? `AI investigation selects a focused batch of checks for the demo lab. Up to ${{quick:2, standard:3, extended:4}[depth]} checks. The trace appears after completion.`
+      : 'Custom API testing requires the separate local edition.';
+  } else {
+    hint = runningOnDemo
+      ? 'Deterministic QA runs real isolated requests against the demo lab without calling a model.'
+      : 'Deterministic QA runs contract and behavior checks without using an LLM.';
+  }
+  $('mode-hint').textContent = hint;
+
+  $('start').innerHTML = icon(running ? 'activity' : 'circle-play') + (running ? 'Running…' : 'Run investigation');
+  document.querySelectorAll('.env-card, .suggestion-chip, #mode, #depth, #scenario, #instructions').forEach(node => { node.disabled = running; });
+  document.querySelector('.readiness').classList.toggle('unavailable', environment === 'custom' || (mode === 'agent' && !config.cloud_ready));
+  $('depth').disabled = running || mode !== 'agent';
+  if (environment === 'custom' && cloud) {
+    envNote.textContent = 'The public demo is limited to the built-in lab. For a custom API, launch the local edition (python -m regressai.launch).';
+    envNote.classList.remove('hidden');
+    $('start').disabled = true;
+  } else {
+    envNote.classList.add('hidden');
+    $('start').disabled = running || !initialized || (mode === 'agent' && !config.cloud_ready);
+  }
+}
+
+function applyDemoDefaults() {
+  $('target').value = config.target || 'https://lab.regressai.invalid/v2';
+  $('baseline').value = config.baseline || 'https://lab.regressai.invalid/v1';
+  $('spec').value = '/openapi.json';
+}
+
+function setEnvironment(next) {
+  environment = next;
+  document.querySelectorAll('.env-card').forEach((card) => {
+    card.classList.toggle('active', card.dataset.env === next);
+    card.setAttribute('aria-pressed', String(card.dataset.env === next));
+  });
+  $('demo-section').classList.toggle('hidden', next !== 'demo');
+  $('custom-section').classList.toggle('hidden', next !== 'custom');
+
+  if (next === 'demo') {
+    applyDemoDefaults();
+    $('ready-title').textContent = 'Environment ready';
+    $('ops-count').textContent = '8 API operations available';
+  } else {
+    $('ready-title').textContent = 'Self-hosted setup';
+    $('ops-count').textContent = config.serverless
+      ? 'Custom API is available in the self-hosted edition'
+      : 'Connect your own target and optional baseline';
+  }
+  modeHint();
+}
+
+function setGoal(goal, text, updateInput = true) {
+  $('goal').value = goal;
+  document.querySelectorAll('.suggestion-chip').forEach((chip) => {
+    chip.classList.toggle('active', chip.dataset.goal === goal);
+    chip.setAttribute('aria-pressed', String(chip.dataset.goal === goal));
+  });
+  if (updateInput && text) $('instructions').value = text;
+}
+
+function empty(title, body, iconName = 'activity') {
+  return `<div class="empty">${icon(iconName)}<h3>${esc(title)}</h3><p>${esc(body)}</p></div>`;
+}
+
+function percentPassed(checks) {
+  if (!checks.length) return '—';
+  return `${(100 * checks.filter((item) => item.passed).length / checks.length).toFixed(1)}%`;
+}
+
+function render() {
+  const report = current;
+  const done = report && report.status !== 'running';
+  const checks = report?.checks || [];
+  const findings = report?.findings || [];
+  const requests = report?.requests || [];
+
+  setStatus(report?.status || 'ready');
+  $('m-checks').textContent = done ? checks.length : '—';
+  $('m-checks-sub').textContent = done ? `${requests.length} HTTP requests` : 'Awaiting execution';
+  $('m-pass').textContent = done ? percentPassed(checks) : '—';
+  $('m-bugs').textContent = done ? findings.length : '—';
+  $('m-cover').textContent = done ? `${report.covered_operations}/${report.total_operations}` : '—';
+  $('nav-count').textContent = findings.length;
+  $('export').disabled = !done;
+
+  if (!report) {
+    $('run-description').textContent = 'Results appear after an actual run.';
+  } else if (report.status === 'running') {
+    $('run-description').textContent = `${report.mode === 'agent' ? 'AI investigation' : 'Deterministic QA'} · Execution in progress`;
+  } else {
+    $('run-description').textContent = `${report.mode === 'agent' ? 'OpenMinion agent' : 'Deterministic QA'} · ${new Date(report.started).toLocaleString()}`;
+  }
+  renderView();
+}
+
+function renderOverview(report) {
+  const checks = report.checks || [];
+  const findings = report.findings || [];
+  const grouped = new Map();
+  for (const check of checks) {
+    const row = grouped.get(check.category) || { total: 0, passed: 0 };
+    row.total += 1;
+    if (check.passed) row.passed += 1;
+    grouped.set(check.category, row);
+  }
+  const bars = [...grouped.entries()].map(([category, row]) => {
+    const width = row.total ? (row.passed / row.total) * 100 : 0;
+    return `
+      <div class="bar-row">
+        <div class="bar-label"><span>${esc(category)}</span><span>${row.passed}/${row.total}</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${width}%"></div></div>
+      </div>`;
+  }).join('') || '<div class="summary-text">No verified checks yet.</div>';
+
+  const regressionCount = findings.filter((item) => /new/i.test(item.classification || '')).length;
+  const summaryText = report.error || report.model?.summary || report.evidence_note || 'No narrative summary was generated for this run.';
+
+  return `
+    <div class="overview-grid">
+      <section class="result-panel">
+        <h3>Test results</h3>
+        ${bars}
+      </section>
+      <section class="result-panel">
+        <h3>Regression summary</h3>
+        <div class="summary-row"><span>New regressions</span><b>${regressionCount}</b></div>
+        <div class="summary-row"><span>Existing / unbaselined</span><b>${Math.max(0, findings.length - regressionCount)}</b></div>
+        <div class="summary-row"><span>HTTP requests</span><b>${report.requests.length}</b></div>
+        <div class="summary-row"><span>Duration</span><b>${report.finished ? `${Math.max(0, Math.round((new Date(report.finished) - new Date(report.started)) / 100) / 10)} s` : '—'}</b></div>
+        <div class="summary-row"><span>Runtime</span><b>${esc(report.model?.sdk_version ? `SDK ${report.model.sdk_version}` : 'Deterministic QA')}</b></div>
+        <div class="summary-text">${esc(summaryText)}</div>
+      </section>
+    </div>
+    <section class="checks">
+      ${checks.map((check) => `
+        <div class="check-row">
+          ${check.passed ? icon('check') : icon('bug')}
+          <div>
+            <div>${esc(check.name)}</div>
+            <small>${esc(check.endpoint || check.category)} · ${esc(check.actual || '')}</small>
+          </div>
+        </div>`).join('')}
+    </section>`;
+}
+
+function severityClass(severity) {
+  const normalized = String(severity || '').toLowerCase();
+  if (normalized.includes('high')) return 'high';
+  if (normalized.includes('medium')) return 'medium';
+  return 'low';
+}
+
+function renderFindings(report) {
+  const findings = report.findings || [];
+  if (!findings.length) return empty('No confirmed defects', 'The run completed without reproduced failures.', 'check');
+  return findings.map((finding) => `
+    <details class="finding">
+      <summary>
+        <span class="pill ${severityClass(finding.severity)}">${esc(finding.severity || 'Info')}</span>
+        <div>
+          <h3>${esc(finding.title)}</h3>
+          <small>${esc(finding.endpoint || '')} · ${esc(finding.classification || '')}</small>
+        </div>
+        <svg class="chev"><use href="#i-chevron"/></svg>
+      </summary>
+      <div class="finding-body">
+        <div class="detail-grid">
+          <div><small>Expected</small><p>${esc(finding.expected)}</p></div>
+          <div><small>Actual</small><p>${esc(finding.actual)}</p></div>
+          <div><small>Category</small><p>${esc(finding.category || '')}</p></div>
+          <div><small>Reproduced</small><p>${esc(finding.reproduced || '')}</p></div>
+        </div>
+        ${(finding.evidence || []).map((item) => `
+          <div class="evidence">
+            <div class="evidence-top">
+              <span class="pill">${esc(item.method)} ${esc(item.status)}</span>
+              <span>${esc(item.base)}${esc(item.path)}</span>
+              <span>${esc(item.ms)} ms</span><button type="button" class="text-btn copy" data-copy="${esc(item.curl)}">${icon('copy')} Copy cURL</button>
+            </div>
+            <pre>${esc(JSON.stringify(item.body, null, 2))}</pre>
+            <pre>${esc(item.curl || '')}</pre>
+          </div>`).join('')}
+      </div>
+    </details>`).join('');
+}
+
+function renderTrace(report) {
+  const events = report.events || report.trace || [];
+  if (!events.length) return empty('Trace unavailable', 'This run did not produce a detailed trace log.', 'terminal');
+  return `<div class="trace">${events.map((event) => {
+    const kind = String(event.kind || '').toUpperCase();
+    const error = /ERROR|FAIL/.test(kind);
+    const time = event.time ? new Date(event.time).toLocaleTimeString() : '—';
+    return `<div class="trace-line ${error ? 'error-line' : ''}"><span class="trace-time">${esc(time)}</span><span class="trace-kind">${esc(kind)}</span><span class="trace-msg">${esc(event.message)}</span></div>`;
+  }).join('')}</div>`;
+}
+
+function renderHistory() {
+  if (!history.length) return empty('No saved runs', 'Completed investigations will be stored here in this browser.', 'clock');
+  return history.map((item) => `
+    <button class="history-row" data-run="${esc(item.id)}">
+      ${icon('clock')}
+      <span>
+        <strong>${esc(item.target)}</strong>
+        <small>${esc(new Date(item.started).toLocaleString())} · ${esc(item.mode)} · ${item.checks?.length || 0} checks</small>
+      </span>
+      <span class="pill">${item.findings?.length || 0} findings · ${esc(item.status)}</span>
+      ${icon('chevron')}
+    </button>`).join('');
+}
+
+function renderView() {
+  const view = $('view');
+  view.style.animation = 'none';
+  void view.offsetWidth;
+  view.style.animation = '';
+
+  if (tab === 'history') {
+    view.innerHTML = renderHistory();
+    return;
+  }
+
+  if (!current) {
+    view.innerHTML = empty('Ready for the first investigation', 'Choose an environment, refine the goal, and run a real investigation.', 'spark');
+    return;
+  }
+
+  if (current.status === 'running') { view.innerHTML = empty('Investigation running', 'The trace appears when the batch completes.', 'activity'); return; }
+  if (tab === 'overview') view.innerHTML = renderOverview(current);
+  else if (tab === 'findings') view.innerHTML = renderFindings(current);
+  else view.innerHTML = renderTrace(current);
+}
+
+function setTab(next) {
+  tab = next;
+  document.querySelectorAll('[data-tab]').forEach((node) => {
+    node.classList.toggle('active', node.dataset.tab === next);
+  });
+  $('crumb').textContent = {
+    overview: 'Overview',
+    findings: 'Findings',
+    trace: 'Agent trace',
+    history: 'Run history',
+  }[next] || 'Overview';
+  $('sidebar').classList.remove('open');
+  renderView();
+}
+
+function xmlEscape(text) {
+  return esc(text).replace(/&#39;/g, '&apos;');
+}
+
+function markdownReport(report) {
+  const lines = [
+    '# RegressAI run',
+    `Mode: ${report.mode} | Status: ${report.status}`,
+    `Target: ${report.target}`,
+    `Reference: ${report.baseline || 'None'}`,
+    `Checks: ${report.checks.length} | Findings: ${report.findings.length}`,
+    report.evidence_note || '',
+    report.error || '',
+  ];
+  for (const finding of report.findings) {
+    lines.push('', `## ${finding.id} — ${finding.title}`,
+      `${finding.severity} | ${finding.classification}`,
+      `Expected: ${finding.expected}`,
+      `Actual: ${finding.actual}`,
+      `Reproduced: ${finding.reproduced}`);
+    for (const evidence of finding.evidence || []) {
+      lines.push(`- ${evidence.method} ${evidence.base}${evidence.path} (${evidence.status})`, '```sh', evidence.curl, '```');
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function exportLocal(report, format) {
+  let text;
+  let type;
+  if (format === 'json') {
+    text = JSON.stringify(report, null, 2);
+    type = 'application/json';
+  } else if (format === 'md') {
+    text = markdownReport(report);
+    type = 'text/markdown';
+  } else if (format === 'html') {
+    text = `<!doctype html><meta charset="utf-8"><title>RegressAI report</title><pre style="white-space:pre-wrap;font:15px system-ui">${esc(markdownReport(report))}</pre>`;
+    type = 'text/html';
+  } else if (format === 'xml') {
+    text = `<?xml version="1.0" encoding="UTF-8"?><testsuite name="RegressAI" tests="${report.checks.length}" failures="${report.checks.filter((c) => !c.passed).length}" errors="0">${report.checks.map((check) => `<testcase name="${xmlEscape(check.name)}" classname="${xmlEscape(check.category)}">${check.passed ? '' : `<failure message="${xmlEscape(check.actual)}">${xmlEscape(check.actual)}</failure>`}</testcase>`).join('')}</testsuite>`;
+    type = 'application/xml';
+  } else {
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `regressai-${report.id}.${format}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function startRun(event) {
+  event.preventDefault();
+  if (running || !initialized || environment !== 'demo' || $('start').disabled) return;
+  running = true;
+  $('form-error').classList.add('hidden');
+  modeHint();
+
+  const payload = {
+    target: $('target').value.trim(),
+    baseline: $('baseline').value.trim(),
+    spec_path: $('spec').value.trim() || '/openapi.json',
+    token: '',
+    model: '',
+    mode: $('mode').value,
+    goal: $('goal').value,
+    depth: $('depth').value,
+    instructions: $('instructions').value.trim(),
+  };
+
+  current = {
+    status: 'running',
+    mode: payload.mode,
+    target: payload.target,
+    baseline: payload.baseline,
+    started: new Date().toISOString(),
+    checks: [],
+    findings: [],
+    requests: [],
+    total_operations: 0,
+    covered_operations: 0,
+  };
+  render();
+
+  try {
+    const report = await api('/api/runs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    current = {...report, ui: {environment, scenario: $('scenario').value, depth: payload.depth, instructions: payload.instructions, goal: payload.goal}};
+    setTab('overview');
+    saveReport(current);
+    refreshHistory();
+    render();
+  } catch (error) {
+    current = {
+      ...current,
+      status: 'failed',
+      error: error.message,
+    };
+    $('form-error').textContent = error.message;
+    $('form-error').classList.remove('hidden');
+    render();
+  } finally {
+    running = false;
+    modeHint();
+  }
+}
+
+async function init() {
+  applyDemoDefaults();
+  history = stored();
+
+  try {
+    config = await api('/api/config');
+  } catch {
+    config = { target: 'https://lab.regressai.invalid/v2', baseline: 'https://lab.regressai.invalid/v1', serverless: true, sdk_installed: false, cloud_ready: false };
+  }
+
+  applyDemoDefaults();
+  $('environment-label').textContent = config.serverless ? 'Serverless demo' : 'Local environment';
+  $('sdk-label').textContent = config.cloud_ready ? 'Cloud AI configured' : (config.sdk_installed ? 'OpenMinion installed' : 'SDK unavailable');
+  $('sdk-dot').classList.toggle('green', !!(config.cloud_ready || config.sdk_installed));
+  $('sdk-dot').classList.toggle('red', !config.cloud_ready && !config.sdk_installed);
+  initialized = true;
+  if (!config.cloud_ready) { $('mode').value = 'deterministic'; $('mode').querySelector('[value=agent]').disabled = true; }
+  setEnvironment('demo');
+  render();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  $('run-form').addEventListener('submit', startRun);
+  $('mode').addEventListener('change', modeHint);
+  $('depth').addEventListener('change', modeHint);
+  $('export').addEventListener('change', (event) => {
+    if (current && event.target.value) exportLocal(current, event.target.value);
+    event.target.value = '';
+  });
+
+  document.querySelectorAll('.env-card').forEach((card) => {
+    card.addEventListener('click', () => setEnvironment(card.dataset.env));
+  });
+
+  document.querySelectorAll('.suggestion-chip').forEach((chip) => {
+    chip.addEventListener('click', () => setGoal(chip.dataset.goal, chip.dataset.text, true));
+  });
+
+  document.querySelectorAll('[data-tab]').forEach((node) => {
+    node.addEventListener('click', () => setTab(node.dataset.tab));
+  });
+
+  $('menu').addEventListener('click', () => $('sidebar').classList.toggle('open'));
+
+  $('view').addEventListener('click', (event) => {
+    const copy = event.target.closest('[data-copy]');
+    if (copy) { navigator.clipboard.writeText(copy.dataset.copy).then(() => {copy.textContent = 'Copied';}).catch(() => {copy.textContent = 'Copy unavailable';}); return; }
+    if (running) return;
+    const row = event.target.closest('.history-row');
+    if (!row) return;
+    const match = history.find((item) => item.id === row.dataset.run);
+    if (!match) return;
+    current = match;
+    setTab('overview');
+    render();
+  });
+
+  init();
+  setGoal('lifecycle', document.querySelector('.suggestion-chip.active')?.dataset.text || '', false);
+});

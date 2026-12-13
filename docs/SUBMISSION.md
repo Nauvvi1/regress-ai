@@ -2,7 +2,9 @@
 
 ## Description
 
-RegressAI is a local API quality agent that turns model-selected test hypotheses into independently verified HTTP evidence. OpenMinion exposes bounded custom tools for inspecting a contract, probing operations, reading prior results, and designing multi-step lab scenarios. Failed assertions are replayed and compared with a reference release; the resulting report distinguishes verified regressions from unsupported claims. A versioned fictional shop provides a reproducible benchmark without risking production data.
+RegressAI is a local and serverless API quality agent that turns model-selected test hypotheses into independently verified HTTP evidence. OpenMinion exposes bounded custom tools for inspecting a contract, probing operations, reading prior results, and designing multi-step lab scenarios. Failed assertions are replayed and compared with a reference release; the resulting report distinguishes verified regressions from unsupported claims. A versioned fictional shop provides a reproducible benchmark without risking production data.
+
+The hosted edition uses a model-selected bounded batch and an isolated ASGI fixture. Only the local forced-tool smoke run is verified so far; a real cloud run and deployment must be verified before presenting the hosted AI demo.
 
 ## Demo recording outline (approximately 3–4 minutes)
 

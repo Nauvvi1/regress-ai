@@ -21,7 +21,10 @@ def configuration(root):
     (root/'workspace').mkdir(exist_ok=True);(data/'state').mkdir(exist_ok=True)
     p=data/'agents.json';p.write_text(json.dumps(cfg));return p
 
-def execute(goal,target,baseline,root):
+DEPTH_LIMITS = {"quick": 2, "standard": 3, "extended": 4}
+
+def execute(goal,target,baseline,root,depth="extended"):
+    limit = DEPTH_LIMITS[depth]
     e=make_engine(target,baseline); model=None
     try:
         e.discover()
@@ -32,9 +35,9 @@ def execute(goal,target,baseline,root):
         # One bounded tool invocation can execute a model-selected batch. No predetermined check list is executed.
         @tool(min_scope='READ_ONLY',idempotent=True)
         def run_checks(selection: list[str]) -> str:
-            """Select 1–4 distinct IDs from the provided catalog. Executes isolated fixture checks; no external I/O or real writes."""
-            if not isinstance(selection,list) or not 1<=len(selection)<=4 or len(set(selection))!=len(selection) or any(x not in candidates for x in selection):
-                raise ValueError('Select 1–4 distinct catalog IDs.')
+            """Select distinct IDs from the provided catalog within the requested check budget. Executes isolated fixture checks; no external I/O or real writes."""
+            if not isinstance(selection,list) or not 1<=len(selection)<=limit or len(set(selection))!=len(selection) or any(x not in candidates for x in selection):
+                raise ValueError(f'Select 1–{limit} distinct catalog IDs.')
             if e.checks: raise ValueError('One batch per investigation.')
             e.log('TOOL','run_checks '+', '.join(selection))
             results=[]
@@ -42,10 +45,10 @@ def execute(goal,target,baseline,root):
                 c=e.probe(candidates[choice]) if choice.startswith('get:') else e.scenario(candidates[choice])
                 results.append({k:c[k] for k in ('name','passed','actual','confirmed')})
             return json.dumps(results)
-        prompt=('You select API checks in an isolated fictional shop. Use run_checks exactly once with 1–4 catalog IDs; choose appropriate checks for the goal. Do not use any other tools. Finish briefly after the tool returns. Catalog: '+', '.join(candidates))
+        prompt=(f'You select API checks in an isolated fictional shop. Use run_checks exactly once with 1–{limit} catalog IDs; choose appropriate checks for the goal. Do not use any other tools. Finish briefly after the tool returns. Catalog: '+', '.join(candidates))
         e.log('SDK','OpenMinion '+version('openminion')+'; cloud isolated batch')
         with Agent(instructions=prompt,tools=[run_checks],forced_tools=['run_checks'],config_path=str(cfg),session_id='regressai-'+e.run_id) as agent:
-            result=agent.run(GOALS[goal],timeout_seconds=180)
+            result=agent.run(GOALS[goal].replace('up to four', f'up to {limit}'),timeout_seconds=180)
         if not e.checks: raise RuntimeError('No verified fixture checks executed')
         meta=getattr(result,'metadata',{}) or {}
         # Never publish model free text, internal config, or raw metadata. Verified engine evidence is authoritative.
@@ -64,4 +67,4 @@ def execute(goal,target,baseline,root):
     finally:e.close()
 
 if __name__=='__main__':
-    root=Path.cwd();p=json.loads(sys.stdin.read());r=execute(p['goal'],p['target'],p['baseline'],root);(root/'report.json').write_text(json.dumps(r))
+    root=Path.cwd();p=json.loads(sys.stdin.read());r=execute(p['goal'],p['target'],p['baseline'],root,p.get('depth','extended'));(root/'report.json').write_text(json.dumps(r))

@@ -24,11 +24,11 @@ def cloud_ready():
 
 class Start(BaseModel):
     target:str=TARGET; baseline:str=BASELINE; mode:str='deterministic'
-    goal:str='explore'
+    goal:str='explore'; depth:str='extended'
     spec_path:str='/openapi.json'; token:str=Field(default='',max_length=1); model:str=Field(default='',max_length=100); instructions:str=Field(default='',max_length=2000)
 
 @app.get('/')
-def index():return FileResponse(static/'index.html')
+def index():return FileResponse(static/'index.html', headers={'Cache-Control':'no-cache, must-revalidate'})
 
 @app.get('/api/config')
 def config():
@@ -56,7 +56,7 @@ def cloud_run(p):
             args=[sys.executable,'-m','regressai.cloud_worker']
             with subprocess.Popen(args,cwd=name,env=env,stdin=subprocess.PIPE,text=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True) as proc:
                 try:
-                    proc.communicate(json.dumps({'goal':p.goal,'target':p.target,'baseline':p.baseline}),timeout=235)
+                    proc.communicate(json.dumps({'goal':p.goal,'target':p.target,'baseline':p.baseline,'depth':p.depth}),timeout=235)
                 except subprocess.TimeoutExpired:
                     os.killpg(proc.pid,signal.SIGKILL);proc.communicate();raise
                 if proc.returncode==0 and (root/'report.json').is_file():return json.loads((root/'report.json').read_text())
@@ -73,6 +73,7 @@ def start(p:Start,request:Request):
     if p.target not in (TARGET,BASELINE) or p.baseline not in ('',TARGET,BASELINE) or p.spec_path!='/openapi.json' or p.token:raise HTTPException(400,'Hosted edition supports only the isolated demo lab.')
     if p.mode not in ('deterministic','agent'):raise HTTPException(400,'Invalid mode')
     if p.mode=='deterministic':return deterministic(p.target,p.baseline)
+    if p.depth not in ('quick','standard','extended'):raise HTTPException(400,'Invalid investigation depth')
     if p.goal not in GOALS:raise HTTPException(400,'Invalid cloud goal')
     if not cloud_ready():raise HTTPException(503,'Cloud AI not configured. Deterministic demo remains available.')
     if p.model not in ('',selected_provider().model):raise HTTPException(400,'Invalid cloud model')

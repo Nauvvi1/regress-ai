@@ -1,17 +1,227 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10151e"><title>RegressAI — API quality workspace</title><link rel="icon" href="/static/logo.svg"><link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script></head><body>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><defs>
-<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
-<symbol id="i-bug" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="14" rx="5"/><path d="M9 7 6 3m9 4 3-4M3 9l4 2m10 0 4-2M3 15h4m10 0h4M4 21l4-3m8 0 4 3M12 12v9"/></symbol>
-<symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-<symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
-<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
-<symbol id="i-activity" viewBox="0 0 24 24"><path d="M2 12h5l3-7 4 14 3-7h5"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
-<symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="m8 12 3 3 5-6"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18"/></symbol>
-<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6m-6 4h6"/></symbol><symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></symbol>
-<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></symbol></defs></svg>
-<aside class="sidebar" id="sidebar"><a class="brand" href="/"><img src="/static/logo.svg" alt=""><span>Regress<span class="brand-ai">AI</span><small>QUALITY WORKSPACE</small></span></a><div class="nav-label">WORKSPACE</div><nav><button class="nav active" data-tab="overview"><svg><use href="#i-grid"/></svg>Overview</button><button class="nav" data-tab="findings"><svg><use href="#i-bug"/></svg>Findings<span id="nav-count" class="nav-count">0</span></button><button class="nav" data-tab="trace"><svg><use href="#i-terminal"/></svg>Agent trace</button><button class="nav" data-tab="history"><svg><use href="#i-clock"/></svg>Run history</button></nav><div class="side-bottom"><div class="engine-label"><span class="status-dot" id="sdk-dot"></span><span id="sdk-label">Checking SDK</span></div><div class="side-caption">Workspace · v0.2.2</div><a href="https://www.openminion.com/docs/" target="_blank" rel="noreferrer" class="side-link">OpenMinion docs <svg><use href="#i-chevron"/></svg></a></div></aside>
-<main><header class="topbar"><div class="breadcrumbs"><button class="icon-btn mobile" id="menu" aria-label="Menu"><svg><use href="#i-menu"/></svg></button><span>Workspace</span><svg><use href="#i-chevron"/></svg><strong id="crumb">Overview</strong></div><div class="local"><span class="status-dot green"></span><span id="environment-label">Local environment</span></div></header>
-<div class="content"><section class="hero"><div><div class="eyebrow"><svg><use href="#i-spark"/></svg> INTELLIGENT API TESTING</div><h1>API quality, <span>without guesswork.</span></h1><p>Investigate regressions, verify behavior, and turn real HTTP evidence into actionable findings.</p></div><svg class="hero-art" viewBox="0 0 270 130" fill="none" aria-hidden="true"><defs><linearGradient id="art" x1="0" y1="0" x2="270" y2="130" gradientUnits="userSpaceOnUse"><stop stop-color="#86b6ff"/><stop offset="1" stop-color="#5bdbb3"/></linearGradient></defs><g stroke="#324155" opacity=".8"><path d="M5 33h50l32 32h53m-122 38h51l18-38m43 0 35-39h64m-99 39 35 38h70M87 65v-1M213 26v77" stroke-dasharray="3 5"/><circle cx="87" cy="65" r="34"/><circle cx="165" cy="65" r="49"/></g><g stroke="url(#art)" stroke-width="1.7"><path d="M21 33h34l32 32h43l35-39h48m-179 77h35l18-38m43 0 35 38h48"/><path d="M143 65h12l7-16 10 32 7-16h10"/><circle cx="21" cy="33" r="5" fill="#121a26"/><circle cx="34" cy="103" r="5" fill="#121a26"/><circle cx="87" cy="65" r="7" fill="#121a26"/><circle cx="213" cy="26" r="5" fill="#121a26"/><circle cx="213" cy="103" r="5" fill="#121a26"/></g><g fill="#89baff" opacity=".7"><circle cx="45" cy="14" r="2"/><circle cx="235" cy="58" r="2"/><circle cx="110" cy="111" r="2"/></g></svg></section>
-<section class="setup panel"><div class="section-heading"><div class="section-title"><span class="icon-tile"><svg><use href="#i-globe"/></svg></span><div><h2>New investigation</h2><p>Define the environment and testing goal.</p></div></div><button class="text-btn" id="load-lab"><svg><use href="#i-layers"/></svg>Load demo lab</button></div><form id="run-form"><div class="form-grid"><label>Target API<div class="field"><svg><use href="#i-globe"/></svg><input id="target" required type="url" placeholder="http://127.0.0.1:8001/v2"></div></label><label>Reference API <span class="optional">optional</span><div class="field"><svg><use href="#i-layers"/></svg><input id="baseline" type="url" placeholder="http://127.0.0.1:8001/v1"></div></label><label>OpenAPI specification<div class="field"><svg><use href="#i-file"/></svg><input id="spec" value="/openapi.json" required></div></label><label id="token-label">Bearer token <span class="optional">optional</span><div class="field"><svg><use href="#i-shield"/></svg><input id="token" type="password" autocomplete="off" placeholder="Not needed for demo"></div></label></div><label class="goal-label" id="instructions-label">Agent instructions<textarea id="instructions" rows="2">Investigate order lifecycle, data consistency, and compare with baseline. Confirm any unexpected behavior.</textarea></label><div class="mode-row"><label>Execution mode<select id="mode"><option value="agent">OpenMinion agent · real model</option><option value="deterministic">Deterministic QA · no model</option></select></label><label id="model-label">Model <span class="optional">SDK default if empty</span><div class="field"><svg><use href="#i-spark"/></svg><input id="model" placeholder="Configured model"></div></label></div><div id="cloud-controls" class="mode-row hidden"><label>Investigation focus<select id="goal"><option value="explore">Explore mixed regressions</option><option value="contracts">Response contracts</option><option value="lifecycle">Order lifecycle</option><option value="validation">Input validation &amp; idempotency</option></select></label></div><div class="form-footer"><label class="consent" id="consent-label"><input type="checkbox" id="authorized" required><span>I am authorized to test this environment.</span></label><button class="primary" id="start" type="submit"><svg><use href="#i-play"/></svg>Run investigation</button></div><p class="hint" id="mode-hint"></p><p class="hint hidden" id="cloud-note">Hosted lab uses isolated in-process ASGI requests. History is saved on this browser only. Cloud AI runs one model-selected batch per request.</p><div id="form-error" role="alert" class="error hidden"></div></form></section>
-<section class="results"><div class="section-heading results-heading"><div><h2>Investigation results</h2><p id="run-description">Results appear after an actual run.</p></div><div class="run-actions"><span id="run-status" class="status"><span class="status-dot"></span>Ready</span><select id="export" aria-label="Export report" disabled><option value="">Export report</option><option value="json">JSON evidence</option><option value="md">Markdown report</option><option value="xml">JUnit XML</option><option value="html">HTML report</option></select></div></div><div class="metrics" id="metrics"><article class="metric"><div class="metric-top"><span>Executed checks</span><svg><use href="#i-activity"/></svg></div><strong id="m-checks">—</strong><small id="m-checks-sub">Awaiting execution</small></article><article class="metric"><div class="metric-top"><span>Pass rate</span><svg><use href="#i-check"/></svg></div><strong id="m-pass" class="green-text">—</strong><small>Verified assertions</small></article><article class="metric"><div class="metric-top"><span>Confirmed bugs</span><svg><use href="#i-bug"/></svg></div><strong id="m-bugs" class="red-text">—</strong><small>Reproduced failures</small></article><article class="metric"><div class="metric-top"><span>API coverage</span><svg><use href="#i-layers"/></svg></div><strong id="m-cover" class="blue-text">—</strong><small>Discovered operations</small></article></div>
-<div class="tabs" role="tablist"><button data-tab="overview" class="tab active"><svg><use href="#i-grid"/></svg>Overview</button><button data-tab="findings" class="tab"><svg><use href="#i-bug"/></svg>Findings</button><button data-tab="trace" class="tab"><svg><use href="#i-terminal"/></svg>Agent trace</button><button data-tab="history" class="tab"><svg><use href="#i-clock"/></svg>History</button></div><div id="view" class="view" aria-live="polite"></div></section><footer><span><svg><use href="#i-shield"/></svg> Evidence-backed API testing</span><span>Built for OpenMinion · Cortensor Hackathon #5</span></footer></div></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10151e">
+  <title>RegressAI — API quality workspace</title>
+  <link rel="icon" href="/static/logo.svg">
+  <link rel="stylesheet" href="/static/style.css?v=27c1c4de4e37">
+  <script defer src="/static/app.js?v=e4208173a2fc"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <defs>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+      <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="14" rx="5"/><path d="M9 7 6 3m9 4 3-4M3 9l4 2m10 0 4-2M3 15h4m10 0h4M4 21l4-3m8 0 4 3M12 12v9"/></symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M2 12h5l3-7 4 14 3-7h5"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z"/><path d="m8 12 3 3 5-6"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6m-6 4h6"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></symbol>
+      <symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 3v5l-5 9a3 3 0 0 0 2.6 4.5h8.8A3 3 0 0 0 19 17l-5-9V3"/><path d="M8 14h8"/></symbol>
+      <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="2"/><rect x="4" y="14" width="16" height="6" rx="2"/><path d="M8 7h.01M8 17h.01"/></symbol>
+      <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+      <symbol id="i-circle-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></symbol>
+    </defs>
+  </svg>
+
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="/">
+      <img src="/static/logo.svg" alt="">
+      <span>Regress<span class="brand-ai">AI</span><small>QUALITY WORKSPACE</small></span>
+    </a>
+    <div class="nav-label">WORKSPACE</div>
+    <nav>
+      <button class="nav active" data-tab="overview"> <svg><use href="#i-grid"/></svg>Overview</button>
+      <button class="nav" data-tab="findings"> <svg><use href="#i-bug"/></svg>Findings <span id="nav-count" class="nav-count">0</span></button>
+      <button class="nav" data-tab="trace"> <svg><use href="#i-terminal"/></svg>Agent trace</button>
+      <button class="nav" data-tab="history"> <svg><use href="#i-clock"/></svg>Run history</button>
+    </nav>
+    <div class="side-bottom">
+      <div class="engine-label"><span class="status-dot" id="sdk-dot"></span><span id="sdk-label">Checking SDK</span></div>
+      <div class="side-caption">Workspace · v0.2.4</div>
+      <a href="https://www.openminion.com/docs/" target="_blank" rel="noreferrer" class="side-link">OpenMinion docs <svg><use href="#i-chevron"/></svg></a>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div class="breadcrumbs">
+        <button class="icon-btn mobile" id="menu" aria-label="Menu"><svg><use href="#i-menu"/></svg></button>
+        <span>Workspace</span><svg><use href="#i-chevron"/></svg><strong id="crumb">Overview</strong>
+      </div>
+      <div class="local"><span class="status-dot green"></span><span id="environment-label">Local environment</span></div>
+    </header>
+
+    <div class="content">
+      <section class="hero">
+        <div>
+          <div class="eyebrow"><svg><use href="#i-spark"/></svg> INTELLIGENT API TESTING</div>
+          <h1>API quality, <span>without guesswork.</span></h1>
+          <p>Investigate regressions, verify behavior, and turn real HTTP evidence into actionable findings.</p>
+        </div>
+        <svg class="hero-art" viewBox="0 0 270 130" fill="none" aria-hidden="true">
+          <defs><linearGradient id="art" x1="0" y1="0" x2="270" y2="130" gradientUnits="userSpaceOnUse"><stop stop-color="#86b6ff"/><stop offset="1" stop-color="#5bdbb3"/></linearGradient></defs>
+          <g stroke="#324155" opacity=".8"><path d="M5 33h50l32 32h53m-122 38h51l18-38m43 0 35-39h64m-99 39 35 38h70M87 65v-1M213 26v77" stroke-dasharray="3 5"/><circle cx="87" cy="65" r="34"/><circle cx="165" cy="65" r="49"/></g>
+          <g stroke="url(#art)" stroke-width="1.7"><path d="M21 33h34l32 32h43l35-39h48m-179 77h35l18-38m43 0 35 38h48"/><path d="M143 65h12l7-16 10 32 7-16h10"/><circle cx="21" cy="33" r="5" fill="#121a26"/><circle cx="34" cy="103" r="5" fill="#121a26"/><circle cx="87" cy="65" r="7" fill="#121a26"/><circle cx="213" cy="26" r="5" fill="#121a26"/><circle cx="213" cy="103" r="5" fill="#121a26"/></g>
+          <g fill="#89baff" opacity=".7"><circle cx="45" cy="14" r="2"/><circle cx="235" cy="58" r="2"/><circle cx="110" cy="111" r="2"/></g>
+        </svg>
+      </section>
+
+      <section class="setup panel">
+        <div class="section-heading compact">
+          <div class="section-title"><span class="setup-icon"><svg><use href="#i-globe"/></svg></span>
+            <div>
+              <h2>New investigation</h2>
+              <p>Choose an environment and define your testing goal.</p>
+            </div>
+          </div>
+        </div>
+
+        <form id="run-form">
+          <input type="hidden" id="goal" value="lifecycle">
+          <input type="hidden" id="model" value="">
+          <input type="hidden" id="token" value="">
+
+          <div class="block-title">Testing environment</div>
+          <div class="env-choices">
+            <button type="button" class="env-card active" id="env-demo" data-env="demo">
+              <span class="env-card-icon"><svg><use href="#i-flask"/></svg></span>
+              <span class="env-card-text">
+                <strong>Demo environment</strong>
+                <small>Explore a built-in API</small>
+              </span>
+            </button>
+            <button type="button" class="env-card" id="env-custom" data-env="custom">
+              <span class="env-card-icon"><svg><use href="#i-server"/></svg></span>
+              <span class="env-card-text">
+                <strong>Custom API</strong>
+                <small>Connect your own service · local edition</small>
+              </span>
+            </button>
+          </div>
+
+          <div class="info-banner hidden" id="env-note"></div>
+
+          <div id="demo-section">
+            <label class="stacked-label">Demo scenario
+              <select id="scenario">
+                <option value="ecommerce">E-commerce · Release v1 → v2</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="custom-section" class="hidden">
+            <div class="selector-grid custom-grid">
+              <label>Target API
+                <div class="field"><svg><use href="#i-globe"/></svg><input id="target" type="url" placeholder="https://api.example.com/v2"></div>
+              </label>
+              <label>Reference API
+                <div class="field"><svg><use href="#i-layers"/></svg><input id="baseline" type="url" placeholder="https://api.example.com/v1"></div>
+              </label>
+              <label class="span-2">OpenAPI specification
+                <div class="field"><svg><use href="#i-file"/></svg><input id="spec" placeholder="/openapi.json"></div>
+              </label>
+            </div>
+          </div>
+
+          <div class="selector-grid top-gap">
+            <label>Execution mode
+              <select id="mode">
+                <option value="agent">AI investigation</option>
+                <option value="deterministic">Deterministic QA</option>
+              </select>
+            </label>
+            <label>Investigation depth
+              <select id="depth">
+                <option value="quick">Quick · up to 2 checks</option>
+                <option value="standard" selected>Standard · up to 3 checks</option>
+                <option value="extended">Extended · up to 4 checks</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="stacked-label top-gap">Investigation goal
+            <textarea id="instructions" rows="3" maxlength="2000">Investigate order creation, payment processing and inventory management. Find regressions introduced in the latest release.</textarea>
+            <span class="goal-help">Select a suggested investigation to guide the agent. Edited text is saved as run notes in this hosted edition.</span>
+          </label>
+
+          <div class="top-gap">
+            <div class="subtle-label">Suggested investigations</div>
+            <div class="chip-row" id="suggestions">
+              <button type="button" class="suggestion-chip" data-goal="contracts" data-text="Validate response contracts and compare schema behavior between the stable and latest releases.">Response contracts</button>
+              <button type="button" class="suggestion-chip active" data-goal="lifecycle" data-text="Investigate order creation, payment processing and inventory management. Find regressions introduced in the latest release.">Business logic</button>
+              <button type="button" class="suggestion-chip" data-goal="validation" data-text="Probe edge cases, invalid input, and idempotency behavior to uncover release regressions.">Edge cases</button>
+              <button type="button" class="suggestion-chip" data-goal="explore" data-text="Investigate state consistency, contract mismatches, and multi-step regressions across the API.">State consistency</button>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <div class="run-row">
+            <div class="readiness">
+              <div class="ready-line"><svg><use href="#i-check-circle"/></svg><strong id="ready-title">Environment ready</strong></div>
+              <div class="ready-sub" id="ops-count">8 API operations available</div>
+            </div>
+            <button class="primary big" id="start" type="submit"><svg><use href="#i-circle-play"/></svg>Run investigation</button>
+          </div>
+          <p class="hint" id="mode-hint"></p>
+          <div id="form-error" role="alert" class="error hidden"></div>
+        </form>
+      </section>
+
+      <section class="results">
+        <div class="section-heading results-heading">
+          <div>
+            <h2>Investigation results</h2>
+            <p id="run-description">Results appear after an actual run.</p>
+          </div>
+          <div class="run-actions">
+            <span id="run-status" class="status"><span class="status-dot"></span>Ready</span>
+            <select id="export" aria-label="Export report" disabled>
+              <option value="">Export report</option>
+              <option value="json">JSON evidence</option>
+              <option value="md">Markdown report</option>
+              <option value="xml">JUnit XML</option>
+              <option value="html">HTML report</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="metrics" id="metrics">
+          <article class="metric"><div class="metric-top"><span>Executed checks</span><svg><use href="#i-activity"/></svg></div><strong id="m-checks">—</strong><small id="m-checks-sub">Awaiting execution</small></article>
+          <article class="metric"><div class="metric-top"><span>Pass rate</span><svg><use href="#i-check"/></svg></div><strong id="m-pass" class="green-text">—</strong><small>Verified assertions</small></article>
+          <article class="metric"><div class="metric-top"><span>Confirmed bugs</span><svg><use href="#i-bug"/></svg></div><strong id="m-bugs" class="red-text">—</strong><small>Reproduced failures</small></article>
+          <article class="metric"><div class="metric-top"><span>API coverage</span><svg><use href="#i-layers"/></svg></div><strong id="m-cover" class="blue-text">—</strong><small>Discovered operations</small></article>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button data-tab="overview" class="tab active"><svg><use href="#i-grid"/></svg>Overview</button>
+          <button data-tab="findings" class="tab"><svg><use href="#i-bug"/></svg>Findings</button>
+          <button data-tab="trace" class="tab"><svg><use href="#i-terminal"/></svg>Agent trace</button>
+          <button data-tab="history" class="tab"><svg><use href="#i-clock"/></svg>History</button>
+        </div>
+
+        <div class="view" id="view"></div>
+        <footer>
+          <span><svg><use href="#i-shield"/></svg>Evidence-backed API testing</span>
+          <span>Built for OpenMinion · Cortensor Hackathon #5</span>
+        </footer>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

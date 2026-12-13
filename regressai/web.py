@@ -15,7 +15,7 @@ executor=ThreadPoolExecutor(max_workers=1); active={}; lock=threading.Lock()
 class Start(BaseModel):
     target:str=DEFAULT_TARGET; baseline:str=DEFAULT_BASELINE; spec_path:str='/openapi.json'; instructions:str=Field(default='Investigate order lifecycle and compare with baseline.',max_length=2000); token:str=Field(default='',max_length=3000); model:str=Field(default='',max_length=150); mode:str='agent'; authorized:bool=False
 @app.get('/')
-def index(): return FileResponse(static/'index.html')
+def index(): return FileResponse(static/'local.html', headers={'Cache-Control':'no-cache'})
 @app.get('/api/config')
 def config(): return {'target':DEFAULT_TARGET,'baseline':DEFAULT_BASELINE,'sdk_installed':importlib.util.find_spec('openminion') is not None}
 @app.get('/api/runs')
