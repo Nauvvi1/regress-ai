@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#10151e">
   <title>RegressAI — API quality workspace</title>
   <link rel="icon" href="/static/logo.svg">
-  <link rel="stylesheet" href="/static/style.css?v=27c1c4de4e37">
-  <script defer src="/static/app.js?v=e4208173a2fc"></script>
+  <link rel="stylesheet" href="/static/style.css?v=527d30d2b2e7">
+  <script defer src="/static/app.js?v=53508531d3ab"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -39,32 +39,18 @@
     </defs>
   </svg>
 
-  <aside class="sidebar" id="sidebar">
-    <a class="brand" href="/">
-      <img src="/static/logo.svg" alt="">
-      <span>Regress<span class="brand-ai">AI</span><small>QUALITY WORKSPACE</small></span>
-    </a>
-    <div class="nav-label">WORKSPACE</div>
-    <nav>
-      <button class="nav active" data-tab="overview"> <svg><use href="#i-grid"/></svg>Overview</button>
-      <button class="nav" data-tab="findings"> <svg><use href="#i-bug"/></svg>Findings <span id="nav-count" class="nav-count">0</span></button>
-      <button class="nav" data-tab="trace"> <svg><use href="#i-terminal"/></svg>Agent trace</button>
-      <button class="nav" data-tab="history"> <svg><use href="#i-clock"/></svg>Run history</button>
-    </nav>
-    <div class="side-bottom">
-      <div class="engine-label"><span class="status-dot" id="sdk-dot"></span><span id="sdk-label">Checking SDK</span></div>
-      <div class="side-caption">Workspace · v0.2.5</div>
-      <a href="https://www.openminion.com/docs/" target="_blank" rel="noreferrer" class="side-link">OpenMinion docs <svg><use href="#i-chevron"/></svg></a>
-    </div>
-  </aside>
-
   <main>
     <header class="topbar">
-      <div class="breadcrumbs">
-        <button class="icon-btn mobile" id="menu" aria-label="Menu"><svg><use href="#i-menu"/></svg></button>
-        <span>Workspace</span><svg><use href="#i-chevron"/></svg><strong id="crumb">Overview</strong>
+      <div class="topbar-inner">
+        <a class="brand" href="/">
+          <img src="/static/logo.svg" alt="">
+          <span>Regress<span class="brand-ai">AI</span><small>QUALITY WORKSPACE</small></span>
+        </a>
+        <div class="header-meta">
+          <div class="engine-label"><span class="status-dot" id="sdk-dot"></span><span id="sdk-label">Checking SDK</span></div>
+          <a class="header-docs" href="https://www.openminion.com/docs/" target="_blank" rel="noreferrer">OpenMinion docs <svg><use href="#i-chevron"/></svg></a>
+        </div>
       </div>
-      <div class="local"><span class="status-dot green"></span><span id="environment-label">Local environment</span></div>
     </header>
 
     <div class="content">
@@ -216,10 +202,6 @@
         </div>
 
         <div class="view" id="view"></div>
-        <footer>
-          <span><svg><use href="#i-shield"/></svg>Evidence-backed API testing</span>
-          <span>Built for OpenMinion · Cortensor Hackathon #5</span>
-        </footer>
       </section>
     </div>
   </main>

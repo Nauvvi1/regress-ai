@@ -92,7 +92,6 @@ function setStatus(status) {
 
 function modeHint() {
   const mode = $('mode').value;
-  const depth = $('depth').value;
   const envNote = $('env-note');
   const runningOnDemo = environment === 'demo';
   const cloud = !!config.serverless;
@@ -100,7 +99,7 @@ function modeHint() {
   let hint = '';
   if (mode === 'agent') {
     hint = runningOnDemo
-      ? `AI investigation selects a focused batch of checks for the demo lab. Up to ${{quick:2, standard:3, extended:4}[depth]} checks. The trace appears after completion.`
+      ? ''
       : 'Custom API testing requires the separate local edition.';
   } else {
     hint = runningOnDemo
@@ -108,6 +107,7 @@ function modeHint() {
       : 'Deterministic QA runs contract and behavior checks without using an LLM.';
   }
   $('mode-hint').textContent = hint;
+  $('mode-hint').classList.toggle('hidden', !hint);
 
   $('start').innerHTML = icon(running ? 'activity' : 'circle-play') + (running ? 'Running…' : 'Run investigation');
   document.querySelectorAll('.env-card, .suggestion-chip, #mode, #depth, #scenario, #instructions').forEach(node => { node.disabled = running; });
@@ -182,7 +182,6 @@ function render() {
   $('m-pass').textContent = done ? percentPassed(checks) : '—';
   $('m-bugs').textContent = done ? findings.length : '—';
   $('m-cover').textContent = done ? `${report.covered_operations}/${report.total_operations}` : '—';
-  $('nav-count').textContent = findings.length;
   $('export').disabled = !done;
 
   if (!report) {
@@ -338,13 +337,6 @@ function setTab(next) {
   document.querySelectorAll('[data-tab]').forEach((node) => {
     node.classList.toggle('active', node.dataset.tab === next);
   });
-  $('crumb').textContent = {
-    overview: 'Overview',
-    findings: 'Findings',
-    trace: 'Agent trace',
-    history: 'Run history',
-  }[next] || 'Overview';
-  $('sidebar').classList.remove('open');
   renderView();
 }
 
@@ -471,7 +463,6 @@ async function init() {
   }
 
   applyDemoDefaults();
-  $('environment-label').textContent = config.serverless ? 'Serverless demo' : 'Local environment';
   $('sdk-label').textContent = config.cloud_ready ? 'Cloud AI configured' : (config.sdk_installed ? 'OpenMinion installed' : 'SDK unavailable');
   $('sdk-dot').classList.toggle('green', !!(config.cloud_ready || config.sdk_installed));
   $('sdk-dot').classList.toggle('red', !config.cloud_ready && !config.sdk_installed);
@@ -502,7 +493,6 @@ window.addEventListener('DOMContentLoaded', () => {
     node.addEventListener('click', () => setTab(node.dataset.tab));
   });
 
-  $('menu').addEventListener('click', () => $('sidebar').classList.toggle('open'));
 
   $('view').addEventListener('click', (event) => {
     const copy = event.target.closest('[data-copy]');
