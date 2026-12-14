@@ -162,19 +162,68 @@ def test_worker_quick_budget(monkeypatch,tmp_path):
     assert [c['name'] for c in result['checks']]==['contract:/products/1','contract:/health']
 
 
-def test_worker_retries_missing_tool(monkeypatch,tmp_path):
+def test_worker_recovers_with_structured_plan(monkeypatch,tmp_path):
     sessions=[]
     class Agent:
         def __init__(self,**opts):
-            self.fn=opts['tools'][0];sessions.append(opts['session_id'])
+            self.opts=opts;sessions.append(opts['session_id'])
         def __enter__(self):return self
         def __exit__(self,*args):pass
         def run(self,goal,timeout_seconds):
-            if len(sessions)==2: self.fn(['get:/products/1'])
-            return types.SimpleNamespace(metadata={'llm_calls_count':'1'},run_id='stub')
+            output=None
+            if len(sessions)==2:
+                assert self.opts['tools']==[] and 'forced_tools' not in self.opts
+                output=self.opts['output_type'](selection=['get:/products/1'])
+            return types.SimpleNamespace(metadata={'llm_calls_count':'1','tool_calls_count':'0'},run_id=f'stub-{len(sessions)}',output=output)
     monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent,tool=lambda **kw:lambda f:f))
     monkeypatch.setattr(cloud_worker,'version',lambda _: '0.1.25')
     result=cloud_worker.execute('contracts',TARGET,BASELINE,tmp_path,'quick')
     assert result['status']=='completed' and len(result['checks'])==1
     assert len(set(sessions))==2 and result['model']['attempts']==2
     assert result['model']['usage']['llm_calls_count']=='2'
+    assert result['model']['usage']['tool_calls_count']=='0'
+    assert result['model']['selection_source']=='sdk_structured_plan'
+    assert len(result['model']['turns'])==2
+    assert any(e['kind']=='PLAN' and 'app executes' in e['message'] for e in result['events'])
+    assert not any(e['kind']=='TOOL' and e['message'].startswith('run_checks ') for e in result['events'])
+
+def test_structured_plan_rejects_unknown_or_duplicate(monkeypatch,tmp_path):
+    for i,selection in enumerate([['get:/not-real'],['get:/health','get:/health']]):
+        class Agent:
+            def __init__(self,**opts):self.opts=opts
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def run(self,goal,timeout_seconds):
+                output=self.opts['output_type'](selection=selection) if 'output_type' in self.opts else None
+                return types.SimpleNamespace(metadata={'tool_calls_count':'0'},run_id='stub',output=output)
+        monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent,tool=lambda **kw:lambda f:f))
+        monkeypatch.setattr(cloud_worker,'version',lambda _: '0.1.25')
+        sub=tmp_path/str(i);sub.mkdir()
+        result=cloud_worker.execute('contracts',TARGET,BASELINE,sub,'quick')
+        assert result['status']=='failed' and not result['checks'] and not result['findings']
+        assert result['model']['selection_source']=='none'
+
+def test_no_plan_after_success_or_rate_limit(monkeypatch,tmp_path):
+    for i,fail in enumerate([False,True]):
+        calls=[]
+        class Agent:
+            def __init__(self,**opts):calls.append(opts);self.opts=opts
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def run(self,goal,timeout_seconds):
+                if fail: raise RuntimeError('HTTP 429')
+                self.opts['tools'][0](['get:/products/1'])
+                return types.SimpleNamespace(metadata={'tool_calls_count':'1'},run_id='stub')
+        monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent,tool=lambda **kw:lambda f:f))
+        monkeypatch.setattr(cloud_worker,'version',lambda _: '0.1.25')
+        sub=tmp_path/str(i);sub.mkdir()
+        result=cloud_worker.execute('contracts',TARGET,BASELINE,sub,'quick')
+        assert len(calls)==1
+        if fail:
+            assert result['status']=='failed' and '429' in result['error']
+        else:
+            assert result['status']=='completed' and result['model']['selection_source']=='sdk_tool'
+
+def test_auto_fact_extraction_disabled(monkeypatch,tmp_path):
+    cfg=json.loads(cloud_worker.configuration(tmp_path).read_text())
+    assert cfg['brain']['auto_fact_extraction']['enabled'] is False

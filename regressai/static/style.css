@@ -831,7 +831,7 @@ footer svg { width: 15px; height: 15px; }
 
 .goal-help { display:block; font-size:11px; color:var(--muted); margin-top:6px; font-weight:400; }
 
-/* v0.2.6 — single workspace, one navigation strip. */
+/* v0.2.7 — single workspace, one navigation strip. */
 main { margin-left: 0; }
 .topbar { padding: 0; height: auto; min-height: 70px; border-bottom: 1px solid var(--line); }
 .topbar-inner { width: 100%; max-width: 1152px; margin: 0 auto; padding: 12px 36px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
