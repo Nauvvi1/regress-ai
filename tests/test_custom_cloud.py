@@ -143,7 +143,7 @@ def test_external_invalid_sdk_plan_never_executes(monkeypatch,tmp_path):
         def __init__(self,**opts): self.opts=opts
         def __enter__(self): return self
         def __exit__(self,*a): pass
-        def run(self,*a,**kw): return types.SimpleNamespace(run_id='mock',output=self.opts['output_type'](selection=['C01','C01']),metadata={})
+        def run(self,*a,**kw): return types.SimpleNamespace(run_id='mock',output=self.opts['output_type'](selection=['C01','C01']) if 'output_type' in self.opts else None,text='C01,C01',metadata={})
     monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
     t=FakeTransport(); r=cc.execute_custom(params('agent'),tmp_path,t)
     assert r['status']=='failed' and not r['checks'] and t.calls==[(TARGET_URL,'/openapi.json')]
@@ -213,11 +213,12 @@ def test_external_sdk_recovers_with_fresh_plan(monkeypatch,tmp_path):
         def __exit__(self,*a): pass
         def run(self,*a,**kw):
             if len(sessions)==1: raise RuntimeError('private provider payload')
-            return types.SimpleNamespace(run_id='retry',output=self.opts['output_type'](selection=['C02']),metadata={'llm_calls_count':2})
+            assert 'output_type' not in self.opts
+            return types.SimpleNamespace(run_id='retry',text='C02',metadata={'llm_calls_count':2})
     monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
     r=cc.execute_custom(params('agent'),tmp_path,FakeTransport())
     assert r['status']=='completed' and len(r['checks'])==1 and len(set(sessions))==2
-    assert r['model']['attempts']==2 and r['model']['selection_source']=='sdk_structured_plan'
+    assert r['model']['attempts']==2 and r['model']['selection_source']=='sdk_text_plan'
     assert r['model']['turns'][0]['error_code']=='sdk_error' and r['model']['turns'][1]['status']=='validated'
     assert 'private provider payload' not in json.dumps(r)
 
@@ -244,8 +245,35 @@ def test_external_sdk_invalid_plan_then_valid(monkeypatch,tmp_path):
         def __exit__(self,*a): pass
         def run(self,*a,**kw):
             ids=['C99'] if len(sessions)==1 else ['C01']
-            return types.SimpleNamespace(run_id=str(len(sessions)),output=self.opts['output_type'](selection=ids),metadata={'llm_calls_count':1})
+            return types.SimpleNamespace(run_id=str(len(sessions)),output=self.opts['output_type'](selection=ids) if 'output_type' in self.opts else None,text=','.join(ids),metadata={'llm_calls_count':1})
     monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
     r=cc.execute_custom(params('agent'),tmp_path,FakeTransport())
     assert r['status']=='completed' and len(r['checks'])==1 and r['model']['usage']['llm_calls_count']==2
     assert r['model']['turns'][0]['error_code']=='invalid_plan'
+
+
+@pytest.mark.parametrize('bad',['C01,C01','C99','C01,C02,C03','I choose C01','C01\nC02','{"selection":["C01"],"extra":true}','{"selection":["C01"],"selection":["C02"]}','{"selection":[1]}','C01, https://example.com',''])
+def test_text_plan_rejects_invalid_selection(bad):
+    assert cc._text_selection(bad,{'C01':'/a','C02':'/b','C03':'/c'},2) is None
+
+@pytest.mark.parametrize('text',['C02, C01','{"selection":["C02","C01"]}','```json\n{"selection":["C02","C01"]}\n```'])
+def test_text_plan_accepts_only_bounded_exact_ids(text):
+    assert cc._text_selection(text,{'C01':'/a','C02':'/b'},2)==['C02','C01']
+
+
+def test_external_validation_error_recovers_via_text(monkeypatch,tmp_path):
+    class AgentOutputValidationError(Exception): pass
+    class Agent:
+        def __init__(self,**opts): self.opts=opts
+        def __enter__(self): return self
+        def __exit__(self,*a): pass
+        def run(self,*a,**kw):
+            if 'output_type' in self.opts: raise AgentOutputValidationError('private rejected response')
+            return types.SimpleNamespace(run_id='text-recovery',text='C02,C03',metadata={'llm_calls_count':1})
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
+    r=cc.execute_custom(params('agent'),tmp_path,FakeTransport())
+    assert r['status']=='completed' and len(r['checks'])==2 and len(r['findings'])==2
+    assert r['model']['selection_source']=='sdk_text_plan'
+    assert r['model']['turns'][0]['error_code']=='sdk_output_validation'
+    assert r['model']['turns'][1]['path']=='sdk_text_plan'
+    assert 'private rejected response' not in json.dumps(r)

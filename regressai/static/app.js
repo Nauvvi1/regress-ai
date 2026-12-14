@@ -219,7 +219,7 @@ function renderOverview(report) {
         <div class="summary-row"><span>HTTP requests</span><b>${report.request_count_including_discovery ?? report.requests.length}</b></div>
         <div class="summary-row"><span>Duration</span><b>${report.finished ? `${Math.max(0, Math.round((new Date(report.finished) - new Date(report.started)) / 100) / 10)} s` : '-'}</b></div>
         <div class="summary-row"><span>Runtime</span><b>${esc(report.model?.sdk_version ? `SDK ${report.model.sdk_version}` : (report.mode === 'agent' ? 'OpenMinion AI' : 'Deterministic QA'))}</b></div>
-        ${report.model?.selection_source ? `<div class="summary-row"><span>Selection path</span><b>${esc(({sdk_tool:'SDK tool',sdk_structured_plan:'SDK plan · app execution',none:'No verified selection'})[report.model.selection_source] || 'Unknown')}</b></div>` : ''}
+        ${report.model?.selection_source ? `<div class="summary-row"><span>Selection path</span><b>${esc(({sdk_tool:'SDK tool',sdk_structured_plan:'SDK plan · app execution',sdk_text_plan:'SDK text plan · app execution',none:'No verified selection'})[report.model.selection_source] || 'Unknown')}</b></div>` : ''}
         ${report.skipped?.length ? `<div class="summary-row"><span>Skipped / inconclusive</span><b>${report.skipped.length}</b></div>` : ''}
         <div class="summary-text">${esc(summaryText)}</div>
       </section>
