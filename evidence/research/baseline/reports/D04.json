@@ -1,0 +1,1820 @@
+{
+  "id": "63e4b67c7ddb437b89c04e8ba8351bee",
+  "target": "https://lab.regressai.invalid/v2",
+  "baseline": "https://lab.regressai.invalid/v2",
+  "mode": "deterministic",
+  "status": "completed",
+  "error": "",
+  "started": "2026-12-14T15:07:40.986404+00:00",
+  "finished": "2026-12-14T15:07:41.118057+00:00",
+  "model": null,
+  "total_operations": 8,
+  "covered_operations": 8,
+  "checks": [
+    {
+      "name": "contract:/products",
+      "category": "Contract validation",
+      "endpoint": "GET /products",
+      "passed": true,
+      "actual": "Documented response matches schema",
+      "baseline_passed": true,
+      "confirmed": false,
+      "evidence_ids": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "contract:/products/1",
+      "category": "Contract validation",
+      "endpoint": "GET /products/{product_id}",
+      "passed": false,
+      "actual": "price: schema rule type failed",
+      "baseline_passed": false,
+      "confirmed": true,
+      "evidence_ids": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "name": "contract:/health",
+      "category": "Contract validation",
+      "endpoint": "GET /health",
+      "passed": true,
+      "actual": "Documented response matches schema",
+      "baseline_passed": true,
+      "confirmed": false,
+      "evidence_ids": [
+        6,
+        7
+      ]
+    },
+    {
+      "name": "contract:/coupons/WELCOME",
+      "category": "Contract validation",
+      "endpoint": "GET /coupons/{code}",
+      "passed": true,
+      "actual": "Documented response matches schema",
+      "baseline_passed": true,
+      "confirmed": false,
+      "evidence_ids": [
+        8,
+        9
+      ]
+    },
+    {
+      "name": "negative_quantity",
+      "category": "Boundary testing",
+      "endpoint": "POST /orders",
+      "passed": false,
+      "actual": "Negative quantity returns 201; expected 400",
+      "baseline_passed": false,
+      "confirmed": true,
+      "evidence_ids": [
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "name": "stock_limit",
+      "category": "Boundary testing",
+      "endpoint": "POST /orders",
+      "passed": false,
+      "actual": "Quantity above stock returns 201; expected 400",
+      "baseline_passed": false,
+      "confirmed": true,
+      "evidence_ids": [
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "name": "duplicate_order",
+      "category": "Business logic",
+      "endpoint": "POST /orders",
+      "passed": false,
+      "actual": "Same idempotency key returns order IDs 1 and 2; expected same ID",
+      "baseline_passed": false,
+      "confirmed": true,
+      "evidence_ids": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ]
+    },
+    {
+      "name": "read_after_write",
+      "category": "State consistency",
+      "endpoint": "GET /orders/{order_id}",
+      "passed": false,
+      "actual": "GET quantity is 3; expected 2",
+      "baseline_passed": false,
+      "confirmed": true,
+      "evidence_ids": [
+        22,
+        23,
+        24,
+        25,
+        26,
+        27
+      ]
+    },
+    {
+      "name": "cancelled_order_payment",
+      "category": "Business logic",
+      "endpoint": "POST /orders/{order_id}/pay",
+      "passed": false,
+      "actual": "Payment after cancellation returns 200; expected 409",
+      "baseline_passed": false,
+      "confirmed": true,
+      "evidence_ids": [
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36
+      ]
+    },
+    {
+      "name": "unknown_coupon",
+      "category": "Business logic",
+      "endpoint": "GET /coupons/{code}",
+      "passed": false,
+      "actual": "Unknown coupon returns 200; expected 404",
+      "baseline_passed": false,
+      "confirmed": true,
+      "evidence_ids": [
+        37,
+        38,
+        39
+      ]
+    },
+    {
+      "name": "valid_order_payment",
+      "category": "Business logic",
+      "endpoint": "POST /orders/{order_id}/pay",
+      "passed": true,
+      "actual": "Valid order can be paid",
+      "baseline_passed": true,
+      "confirmed": false,
+      "evidence_ids": [
+        40,
+        41,
+        42,
+        43
+      ]
+    },
+    {
+      "name": "missing_product",
+      "category": "Boundary testing",
+      "endpoint": "GET /products/{product_id}",
+      "passed": true,
+      "actual": "Unknown product returns 404; expected 404",
+      "baseline_passed": true,
+      "confirmed": false,
+      "evidence_ids": [
+        44,
+        45
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "BUG-001",
+      "title": "contract · /products/1",
+      "category": "Contract validation",
+      "endpoint": "GET /products/{product_id}",
+      "severity": "Medium",
+      "expected": "The documented assertion passes",
+      "actual": "price: schema rule type failed",
+      "classification": "Existing / unbaselined",
+      "reproduced": "2/2",
+      "evidence": [
+        {
+          "id": 3,
+          "method": "GET",
+          "path": "/products/1",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.5,
+          "body": {
+            "id": 1,
+            "name": "Orbit keyboard",
+            "price": "49.00",
+            "stock": 20
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/products/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-69a14adb76ed8541'"
+        },
+        {
+          "id": 4,
+          "method": "GET",
+          "path": "/products/1",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.4,
+          "body": {
+            "id": 1,
+            "name": "Orbit keyboard",
+            "price": "49.00",
+            "stock": 20
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/products/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-101078b1b8a39427'"
+        },
+        {
+          "id": 5,
+          "method": "GET",
+          "path": "/products/1",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.6,
+          "body": {
+            "id": 1,
+            "name": "Orbit keyboard",
+            "price": "49.00",
+            "stock": 20
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/products/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-a84af1867ce14575'"
+        }
+      ]
+    },
+    {
+      "id": "BUG-002",
+      "title": "negative quantity",
+      "category": "Boundary testing",
+      "endpoint": "POST /orders",
+      "severity": "Medium",
+      "expected": "The documented assertion passes",
+      "actual": "Negative quantity returns 201; expected 400",
+      "classification": "Existing / unbaselined",
+      "reproduced": "2/2",
+      "evidence": [
+        {
+          "id": 10,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.7,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": -1,
+            "status": "created",
+            "total": -49.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-406f6482337cf826' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": -1}'"
+        },
+        {
+          "id": 11,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.7,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": -1,
+            "status": "created",
+            "total": -49.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-94df5c0b7c9b966a' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": -1}'"
+        },
+        {
+          "id": 12,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.4,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": -1,
+            "status": "created",
+            "total": -49.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-9a98ec3de56c5a0a' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": -1}'"
+        }
+      ]
+    },
+    {
+      "id": "BUG-003",
+      "title": "stock limit",
+      "category": "Boundary testing",
+      "endpoint": "POST /orders",
+      "severity": "Medium",
+      "expected": "The documented assertion passes",
+      "actual": "Quantity above stock returns 201; expected 400",
+      "classification": "Existing / unbaselined",
+      "reproduced": "2/2",
+      "evidence": [
+        {
+          "id": 13,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.5,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 21,
+            "status": "created",
+            "total": 1029.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-4c93c1497427461f' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 21}'"
+        },
+        {
+          "id": 14,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.7,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 21,
+            "status": "created",
+            "total": 1029.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-8f4a633dbff58ace' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 21}'"
+        },
+        {
+          "id": 15,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.5,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 21,
+            "status": "created",
+            "total": 1029.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-e6295b093b6a902a' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 21}'"
+        }
+      ]
+    },
+    {
+      "id": "BUG-004",
+      "title": "duplicate order",
+      "category": "Business logic",
+      "endpoint": "POST /orders",
+      "severity": "High",
+      "expected": "The documented assertion passes",
+      "actual": "Same idempotency key returns order IDs 1 and 2; expected same ID",
+      "classification": "Existing / unbaselined",
+      "reproduced": "2/2",
+      "evidence": [
+        {
+          "id": 16,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.5,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-5eb662320dfe6771' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 17,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.7,
+          "body": {
+            "id": "2",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-5eb662320dfe6771' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 18,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.4,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-9aeee164746ba78a' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 19,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.5,
+          "body": {
+            "id": "2",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-9aeee164746ba78a' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 20,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.7,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-8c749bcf259269ec' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 21,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.5,
+          "body": {
+            "id": "2",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-8c749bcf259269ec' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        }
+      ]
+    },
+    {
+      "id": "BUG-005",
+      "title": "read after write",
+      "category": "State consistency",
+      "endpoint": "GET /orders/{order_id}",
+      "severity": "High",
+      "expected": "The documented assertion passes",
+      "actual": "GET quantity is 3; expected 2",
+      "classification": "Existing / unbaselined",
+      "reproduced": "2/2",
+      "evidence": [
+        {
+          "id": 22,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.5,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-e28242d87d65b909' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 23,
+          "method": "GET",
+          "path": "/orders/1",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.8,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 3,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/orders/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-e28242d87d65b909'"
+        },
+        {
+          "id": 24,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.4,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-838b276b785d3f5b' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 25,
+          "method": "GET",
+          "path": "/orders/1",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.4,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 3,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/orders/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-838b276b785d3f5b'"
+        },
+        {
+          "id": 26,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.6,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-f891c394b527e3c4' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 27,
+          "method": "GET",
+          "path": "/orders/1",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.4,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 3,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/orders/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-f891c394b527e3c4'"
+        }
+      ]
+    },
+    {
+      "id": "BUG-006",
+      "title": "cancelled order payment",
+      "category": "Business logic",
+      "endpoint": "POST /orders/{order_id}/pay",
+      "severity": "High",
+      "expected": "The documented assertion passes",
+      "actual": "Payment after cancellation returns 200; expected 409",
+      "classification": "Existing / unbaselined",
+      "reproduced": "2/2",
+      "evidence": [
+        {
+          "id": 28,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.4,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-3c514bf324a7a8f9' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 29,
+          "method": "POST",
+          "path": "/orders/1/cancel",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.8,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "cancelled",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/cancel -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-3c514bf324a7a8f9'"
+        },
+        {
+          "id": 30,
+          "method": "POST",
+          "path": "/orders/1/pay",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.6,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "paid",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/pay -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-3c514bf324a7a8f9'"
+        },
+        {
+          "id": 31,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.5,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-20cd950c58901a6f' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 32,
+          "method": "POST",
+          "path": "/orders/1/cancel",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.7,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "cancelled",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/cancel -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-20cd950c58901a6f'"
+        },
+        {
+          "id": 33,
+          "method": "POST",
+          "path": "/orders/1/pay",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.4,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "paid",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/pay -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-20cd950c58901a6f'"
+        },
+        {
+          "id": 34,
+          "method": "POST",
+          "path": "/orders",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 201,
+          "ms": 2.4,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "created",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-ecae89be5eebe446' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+        },
+        {
+          "id": 35,
+          "method": "POST",
+          "path": "/orders/1/cancel",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.6,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "cancelled",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/cancel -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-ecae89be5eebe446'"
+        },
+        {
+          "id": 36,
+          "method": "POST",
+          "path": "/orders/1/pay",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.3,
+          "body": {
+            "id": "1",
+            "product_id": 1,
+            "quantity": 2,
+            "status": "paid",
+            "total": 98.0
+          },
+          "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/pay -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-ecae89be5eebe446'"
+        }
+      ]
+    },
+    {
+      "id": "BUG-007",
+      "title": "unknown coupon",
+      "category": "Business logic",
+      "endpoint": "GET /coupons/{code}",
+      "severity": "High",
+      "expected": "The documented assertion passes",
+      "actual": "Unknown coupon returns 200; expected 404",
+      "classification": "Existing / unbaselined",
+      "reproduced": "2/2",
+      "evidence": [
+        {
+          "id": 37,
+          "method": "GET",
+          "path": "/coupons/UNKNOWN",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.4,
+          "body": {
+            "code": "UNKNOWN",
+            "discount": 0
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/coupons/UNKNOWN -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-7d5db345d9d24ab3'"
+        },
+        {
+          "id": 38,
+          "method": "GET",
+          "path": "/coupons/UNKNOWN",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.6,
+          "body": {
+            "code": "UNKNOWN",
+            "discount": 0
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/coupons/UNKNOWN -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-537fe205646e67c7'"
+        },
+        {
+          "id": 39,
+          "method": "GET",
+          "path": "/coupons/UNKNOWN",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 2.5,
+          "body": {
+            "code": "UNKNOWN",
+            "discount": 0
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/coupons/UNKNOWN -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-038a3e8b61a8c834'"
+        }
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "id": 1,
+      "method": "GET",
+      "path": "/products",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.9,
+      "body": [
+        {
+          "id": 1,
+          "name": "Orbit keyboard",
+          "price": 49.0,
+          "stock": 20
+        }
+      ],
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/products -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-f84c318322b6b09b'"
+    },
+    {
+      "id": 2,
+      "method": "GET",
+      "path": "/products",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.7,
+      "body": [
+        {
+          "id": 1,
+          "name": "Orbit keyboard",
+          "price": 49.0,
+          "stock": 20
+        }
+      ],
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/products -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-d11b2aef4bbf89d0'"
+    },
+    {
+      "id": 3,
+      "method": "GET",
+      "path": "/products/1",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.5,
+      "body": {
+        "id": 1,
+        "name": "Orbit keyboard",
+        "price": "49.00",
+        "stock": 20
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/products/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-69a14adb76ed8541'"
+    },
+    {
+      "id": 4,
+      "method": "GET",
+      "path": "/products/1",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.4,
+      "body": {
+        "id": 1,
+        "name": "Orbit keyboard",
+        "price": "49.00",
+        "stock": 20
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/products/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-101078b1b8a39427'"
+    },
+    {
+      "id": 5,
+      "method": "GET",
+      "path": "/products/1",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.6,
+      "body": {
+        "id": 1,
+        "name": "Orbit keyboard",
+        "price": "49.00",
+        "stock": 20
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/products/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-a84af1867ce14575'"
+    },
+    {
+      "id": 6,
+      "method": "GET",
+      "path": "/health",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.4,
+      "body": {
+        "status": "ok"
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/health -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-a34df34819e7e031'"
+    },
+    {
+      "id": 7,
+      "method": "GET",
+      "path": "/health",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.4,
+      "body": {
+        "status": "ok"
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/health -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-23cf202ee1369452'"
+    },
+    {
+      "id": 8,
+      "method": "GET",
+      "path": "/coupons/WELCOME",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.9,
+      "body": {
+        "code": "WELCOME",
+        "discount": 10
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/coupons/WELCOME -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-33c9142de9b7b1a6'"
+    },
+    {
+      "id": 9,
+      "method": "GET",
+      "path": "/coupons/WELCOME",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.6,
+      "body": {
+        "code": "WELCOME",
+        "discount": 10
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/coupons/WELCOME -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-5a7328537a53a114'"
+    },
+    {
+      "id": 10,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.7,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": -1,
+        "status": "created",
+        "total": -49.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-406f6482337cf826' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": -1}'"
+    },
+    {
+      "id": 11,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.7,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": -1,
+        "status": "created",
+        "total": -49.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-94df5c0b7c9b966a' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": -1}'"
+    },
+    {
+      "id": 12,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.4,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": -1,
+        "status": "created",
+        "total": -49.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-9a98ec3de56c5a0a' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": -1}'"
+    },
+    {
+      "id": 13,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.5,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 21,
+        "status": "created",
+        "total": 1029.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-4c93c1497427461f' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 21}'"
+    },
+    {
+      "id": 14,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.7,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 21,
+        "status": "created",
+        "total": 1029.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-8f4a633dbff58ace' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 21}'"
+    },
+    {
+      "id": 15,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.5,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 21,
+        "status": "created",
+        "total": 1029.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-e6295b093b6a902a' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 21}'"
+    },
+    {
+      "id": 16,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.5,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-5eb662320dfe6771' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 17,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.7,
+      "body": {
+        "id": "2",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-5eb662320dfe6771' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 18,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.4,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-9aeee164746ba78a' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 19,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.5,
+      "body": {
+        "id": "2",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-9aeee164746ba78a' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 20,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.7,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-8c749bcf259269ec' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 21,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.5,
+      "body": {
+        "id": "2",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-8c749bcf259269ec' -H 'Idempotency-Key: same-order' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 22,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.5,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-e28242d87d65b909' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 23,
+      "method": "GET",
+      "path": "/orders/1",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.8,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 3,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/orders/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-e28242d87d65b909'"
+    },
+    {
+      "id": 24,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.4,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-838b276b785d3f5b' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 25,
+      "method": "GET",
+      "path": "/orders/1",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.4,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 3,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/orders/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-838b276b785d3f5b'"
+    },
+    {
+      "id": 26,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.6,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-f891c394b527e3c4' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 27,
+      "method": "GET",
+      "path": "/orders/1",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.4,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 3,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/orders/1 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-f891c394b527e3c4'"
+    },
+    {
+      "id": 28,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.4,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-3c514bf324a7a8f9' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 29,
+      "method": "POST",
+      "path": "/orders/1/cancel",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.8,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "cancelled",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/cancel -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-3c514bf324a7a8f9'"
+    },
+    {
+      "id": 30,
+      "method": "POST",
+      "path": "/orders/1/pay",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.6,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "paid",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/pay -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-3c514bf324a7a8f9'"
+    },
+    {
+      "id": 31,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.5,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-20cd950c58901a6f' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 32,
+      "method": "POST",
+      "path": "/orders/1/cancel",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.7,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "cancelled",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/cancel -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-20cd950c58901a6f'"
+    },
+    {
+      "id": 33,
+      "method": "POST",
+      "path": "/orders/1/pay",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.4,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "paid",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/pay -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-20cd950c58901a6f'"
+    },
+    {
+      "id": 34,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.4,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-ecae89be5eebe446' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 35,
+      "method": "POST",
+      "path": "/orders/1/cancel",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.6,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "cancelled",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/cancel -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-ecae89be5eebe446'"
+    },
+    {
+      "id": 36,
+      "method": "POST",
+      "path": "/orders/1/pay",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.3,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "paid",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/pay -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-ecae89be5eebe446'"
+    },
+    {
+      "id": 37,
+      "method": "GET",
+      "path": "/coupons/UNKNOWN",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.4,
+      "body": {
+        "code": "UNKNOWN",
+        "discount": 0
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/coupons/UNKNOWN -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-7d5db345d9d24ab3'"
+    },
+    {
+      "id": 38,
+      "method": "GET",
+      "path": "/coupons/UNKNOWN",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.6,
+      "body": {
+        "code": "UNKNOWN",
+        "discount": 0
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/coupons/UNKNOWN -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-537fe205646e67c7'"
+    },
+    {
+      "id": 39,
+      "method": "GET",
+      "path": "/coupons/UNKNOWN",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.5,
+      "body": {
+        "code": "UNKNOWN",
+        "discount": 0
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/coupons/UNKNOWN -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-038a3e8b61a8c834'"
+    },
+    {
+      "id": 40,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.7,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-f421fa16fb84af0c' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 41,
+      "method": "POST",
+      "path": "/orders/1/pay",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 3.8,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "paid",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/pay -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-f421fa16fb84af0c'"
+    },
+    {
+      "id": 42,
+      "method": "POST",
+      "path": "/orders",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 201,
+      "ms": 2.6,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "created",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-8fd8021ba552665a' -H 'Content-Type: application/json' -d '{\"product_id\": 1, \"quantity\": 2}'"
+    },
+    {
+      "id": 43,
+      "method": "POST",
+      "path": "/orders/1/pay",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 2.8,
+      "body": {
+        "id": "1",
+        "product_id": 1,
+        "quantity": 2,
+        "status": "paid",
+        "total": 98.0
+      },
+      "curl": "curl -X POST https://lab.regressai.invalid/v2/orders/1/pay -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-8fd8021ba552665a'"
+    },
+    {
+      "id": 44,
+      "method": "GET",
+      "path": "/products/999",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 404,
+      "ms": 2.6,
+      "body": {
+        "detail": "Not found"
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/products/999 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-f0bc97a466598293'"
+    },
+    {
+      "id": 45,
+      "method": "GET",
+      "path": "/products/999",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 404,
+      "ms": 2.3,
+      "body": {
+        "detail": "Not found"
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/products/999 -H 'X-Lab-Run: 63e4b67c7ddb437b89c04e8ba8351bee-94d7b5b8e3aba32b'"
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-12-14T15:07:40.997159+00:00",
+      "kind": "DISCOVERY",
+      "message": "Discovered 8 GET/POST operations"
+    },
+    {
+      "time": "2026-12-14T15:07:40.997186+00:00",
+      "kind": "CHECK",
+      "message": "contract:/products"
+    },
+    {
+      "time": "2026-12-14T15:07:41.000109+00:00",
+      "kind": "HTTP",
+      "message": "GET /products  |  200  |  2.9 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.002998+00:00",
+      "kind": "HTTP",
+      "message": "GET /products  |  200  |  2.7 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.003119+00:00",
+      "kind": "CHECK",
+      "message": "contract:/products/1"
+    },
+    {
+      "time": "2026-12-14T15:07:41.005673+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/1  |  200  |  2.5 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.008215+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/1  |  200  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.010990+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/1  |  200  |  2.6 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.011105+00:00",
+      "kind": "FINDING",
+      "message": "BUG-001 contract · /products/1"
+    },
+    {
+      "time": "2026-12-14T15:07:41.011148+00:00",
+      "kind": "CHECK",
+      "message": "contract:/health"
+    },
+    {
+      "time": "2026-12-14T15:07:41.013578+00:00",
+      "kind": "HTTP",
+      "message": "GET /health  |  200  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.016034+00:00",
+      "kind": "HTTP",
+      "message": "GET /health  |  200  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.016078+00:00",
+      "kind": "CHECK",
+      "message": "contract:/coupons/WELCOME"
+    },
+    {
+      "time": "2026-12-14T15:07:41.018997+00:00",
+      "kind": "HTTP",
+      "message": "GET /coupons/WELCOME  |  200  |  2.9 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.021682+00:00",
+      "kind": "HTTP",
+      "message": "GET /coupons/WELCOME  |  200  |  2.6 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.021758+00:00",
+      "kind": "CHECK",
+      "message": "negative_quantity"
+    },
+    {
+      "time": "2026-12-14T15:07:41.024571+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.7 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.027336+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.7 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.029831+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.029844+00:00",
+      "kind": "FINDING",
+      "message": "BUG-002 negative quantity"
+    },
+    {
+      "time": "2026-12-14T15:07:41.029851+00:00",
+      "kind": "CHECK",
+      "message": "stock_limit"
+    },
+    {
+      "time": "2026-12-14T15:07:41.032413+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.5 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.035146+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.7 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.037762+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.5 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.037775+00:00",
+      "kind": "FINDING",
+      "message": "BUG-003 stock limit"
+    },
+    {
+      "time": "2026-12-14T15:07:41.037782+00:00",
+      "kind": "CHECK",
+      "message": "duplicate_order"
+    },
+    {
+      "time": "2026-12-14T15:07:41.040318+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.5 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.043097+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.7 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.045612+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.048162+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.5 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.050961+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.7 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.053508+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.5 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.053521+00:00",
+      "kind": "FINDING",
+      "message": "BUG-004 duplicate order"
+    },
+    {
+      "time": "2026-12-14T15:07:41.053528+00:00",
+      "kind": "CHECK",
+      "message": "read_after_write"
+    },
+    {
+      "time": "2026-12-14T15:07:41.056099+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.5 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.058934+00:00",
+      "kind": "HTTP",
+      "message": "GET /orders/1  |  200  |  2.8 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.061417+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.063838+00:00",
+      "kind": "HTTP",
+      "message": "GET /orders/1  |  200  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.066557+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.6 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.069032+00:00",
+      "kind": "HTTP",
+      "message": "GET /orders/1  |  200  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.069046+00:00",
+      "kind": "FINDING",
+      "message": "BUG-005 read after write"
+    },
+    {
+      "time": "2026-12-14T15:07:41.069053+00:00",
+      "kind": "CHECK",
+      "message": "cancelled_order_payment"
+    },
+    {
+      "time": "2026-12-14T15:07:41.071523+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.074433+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders/1/cancel  |  200  |  2.8 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.077087+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders/1/pay  |  200  |  2.6 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.079619+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.5 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.082349+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders/1/cancel  |  200  |  2.7 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.084855+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders/1/pay  |  200  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.087369+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.090037+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders/1/cancel  |  200  |  2.6 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.092458+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders/1/pay  |  200  |  2.3 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.092472+00:00",
+      "kind": "FINDING",
+      "message": "BUG-006 cancelled order payment"
+    },
+    {
+      "time": "2026-12-14T15:07:41.092479+00:00",
+      "kind": "CHECK",
+      "message": "unknown_coupon"
+    },
+    {
+      "time": "2026-12-14T15:07:41.094986+00:00",
+      "kind": "HTTP",
+      "message": "GET /coupons/UNKNOWN  |  200  |  2.4 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.097643+00:00",
+      "kind": "HTTP",
+      "message": "GET /coupons/UNKNOWN  |  200  |  2.6 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.100180+00:00",
+      "kind": "HTTP",
+      "message": "GET /coupons/UNKNOWN  |  200  |  2.5 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.100192+00:00",
+      "kind": "FINDING",
+      "message": "BUG-007 unknown coupon"
+    },
+    {
+      "time": "2026-12-14T15:07:41.100199+00:00",
+      "kind": "CHECK",
+      "message": "valid_order_payment"
+    },
+    {
+      "time": "2026-12-14T15:07:41.102985+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.7 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.106863+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders/1/pay  |  200  |  3.8 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.109579+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders  |  201  |  2.6 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.112411+00:00",
+      "kind": "HTTP",
+      "message": "POST /orders/1/pay  |  200  |  2.8 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.112427+00:00",
+      "kind": "CHECK",
+      "message": "missing_product"
+    },
+    {
+      "time": "2026-12-14T15:07:41.115124+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/999  |  404  |  2.6 ms"
+    },
+    {
+      "time": "2026-12-14T15:07:41.117475+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/999  |  404  |  2.3 ms"
+    }
+  ],
+  "transport": "in_process_asgi",
+  "evidence_note": "Actual HTTP request/response semantics via an isolated ASGI fixture, not internet traffic. For cURL replay locally start regressai.launch and replace https://lab.regressai.invalid with http://127.0.0.1:8001; use a fresh shared X-Lab-Run namespace for each sequence."
+}

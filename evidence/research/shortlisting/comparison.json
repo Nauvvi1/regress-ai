@@ -1,0 +1,12 @@
+{
+  "off": {
+    "planned": 2,
+    "attempted": 2,
+    "passed": 0
+  },
+  "on": {
+    "planned": 2,
+    "attempted": 2,
+    "passed": 1
+  }
+}

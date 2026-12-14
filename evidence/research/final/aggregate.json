@@ -1,0 +1,20 @@
+{
+  "finished_utc": "2026-12-14T17:45:04.583677+00:00",
+  "interrupted": false,
+  "scheduled_ai_runs": 8,
+  "attempted_ai_runs": 8,
+  "completed_ai_runs_passing_evidence_checks": 8,
+  "verified_sdk_tool_runs": 6,
+  "verified_sdk_structured_plan_runs": 2,
+  "unique_seeded_defects_across_successful_broken_ai_runs": [
+    "cancelled_order_payment",
+    "contract:/products/1",
+    "duplicate_order",
+    "negative_quantity",
+    "read_after_write",
+    "unknown_coupon"
+  ],
+  "seeded_defect_total": 7,
+  "seeded_defect_recall_across_runs": 0.8571428571428571,
+  "note": "Recall is aggregate within THIS batch only, not merged with prior archives. Structured plan recovery is not SDK tool execution. Selected catalog checks are not novel bug discovery or population-level generalization. Clean control only covers selected checks. Missing token metrics are unknown."
+}

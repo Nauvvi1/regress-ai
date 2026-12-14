@@ -1,0 +1,84 @@
+{
+  "case": "P01-direct-provider-array",
+  "kind": "direct-provider",
+  "started": "2026-12-14T15:19:08.534073+00:00",
+  "request": {
+    "model": "qwen/qwen3.8-27b",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Choose from the catalog health, products, orders. Use run_checks once with a list of IDs, then answer briefly."
+      },
+      {
+        "role": "user",
+        "content": "Call run_checks with selection containing exactly health and products. Do not answer before calling the tool."
+      }
+    ],
+    "temperature": 0.1,
+    "max_completion_tokens": 512,
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "run_checks",
+          "description": "Select catalog IDs from health, products, orders. Return simulated status only.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "selection": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "selection"
+            ]
+          }
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "function",
+      "function": {
+        "name": "run_checks"
+      }
+    }
+  },
+  "http_status": 200,
+  "rate_limit_headers": {
+    "x-ratelimit-limit-requests": "100",
+    "x-ratelimit-limit-tokens": "8000",
+    "x-ratelimit-remaining-requests": "89",
+    "x-ratelimit-remaining-tokens": "7592",
+    "x-ratelimit-reset-requests": "2h38m24s",
+    "x-ratelimit-reset-tokens": "3.059s"
+  },
+  "provider_request_id": "chatcmpl-bba46cba-df7f-412c-aa7d-becf0dc913bf",
+  "usage": {
+    "queue_time": 0.099982166,
+    "prompt_tokens": 331,
+    "prompt_time": 0.024791483,
+    "completion_tokens": 32,
+    "completion_time": 0.064557231,
+    "total_tokens": 363,
+    "total_time": 0.089348714
+  },
+  "finish_reason": "tool_calls",
+  "tool_calls": [
+    {
+      "name": "run_checks",
+      "arguments": {
+        "selection": [
+          "health",
+          "products"
+        ]
+      }
+    }
+  ],
+  "passed": true,
+  "seconds": 0.528,
+  "finished": "2026-12-14T15:19:09.061747+00:00",
+  "status": "passed"
+}

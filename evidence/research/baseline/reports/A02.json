@@ -1,0 +1,50 @@
+{
+  "id": "b1a8b5e99fc94a48acd4303dd6a60b72",
+  "target": "https://lab.regressai.invalid/v2",
+  "baseline": "https://lab.regressai.invalid/v1",
+  "mode": "agent",
+  "status": "failed",
+  "error": "RuntimeError: cloud agent did not complete. No verified tool checks were executed. See the agent trace.",
+  "started": "2026-12-14T15:08:46.696575+00:00",
+  "finished": "2026-12-14T15:09:41.899997+00:00",
+  "model": null,
+  "total_operations": 8,
+  "covered_operations": 0,
+  "checks": [],
+  "findings": [],
+  "requests": [],
+  "events": [
+    {
+      "time": "2026-12-14T15:08:46.719839+00:00",
+      "kind": "DISCOVERY",
+      "message": "Discovered 8 GET/POST operations"
+    },
+    {
+      "time": "2026-12-14T15:08:49.315491+00:00",
+      "kind": "SDK",
+      "message": "OpenMinion 0.1.25; cloud isolated batch"
+    },
+    {
+      "time": "2026-12-14T15:09:11.416068+00:00",
+      "kind": "SDK",
+      "message": "Turn 1: 0 verified checks; llm_calls_count=2, tool_calls_count=0"
+    },
+    {
+      "time": "2026-12-14T15:09:11.416100+00:00",
+      "kind": "SDK",
+      "message": "No verified checks on first turn; retrying once with explicit tool instruction"
+    },
+    {
+      "time": "2026-12-14T15:09:41.899908+00:00",
+      "kind": "SDK",
+      "message": "Turn 2: 0 verified checks; llm_calls_count=3, tool_calls_count=0"
+    },
+    {
+      "time": "2026-12-14T15:09:41.899937+00:00",
+      "kind": "ERROR",
+      "message": "RuntimeError: cloud agent did not complete. No verified tool checks were executed. See the agent trace."
+    }
+  ],
+  "transport": "in_process_asgi",
+  "evidence_note": "Actual HTTP request/response semantics via an isolated ASGI fixture, not internet traffic. For cURL replay locally start regressai.launch and replace https://lab.regressai.invalid with http://127.0.0.1:8001; use a fresh shared X-Lab-Run namespace for each sequence."
+}

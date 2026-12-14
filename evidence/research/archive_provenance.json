@@ -1,0 +1,31 @@
+{
+  "source_archives": {
+    "baseline": {
+      "archive": "regressai-evidence-20261214T150733Z.zip",
+      "archive_sha256": "02a31e0fee07aaefd598b99f021602a8e248cbecfc4b6361ae7963e43fa85e8c",
+      "files_verified": 32
+    },
+    "diagnostic": {
+      "archive": "regressai-sdk-diagnostic-20261214T151908Z.zip",
+      "archive_sha256": "8326f99bce38d05ba44d8f54999f918d7d5a22d42c2e699dab6fc931ea00d7cc",
+      "files_verified": 6
+    },
+    "matched": {
+      "archive": "regressai-sdk-matched-20261214T155150Z.zip",
+      "archive_sha256": "28503b28564b29c2240c363d98da72d60bddc897dd2aa9d5486cf37e3dfebcd7",
+      "files_verified": 8
+    },
+    "shortlisting": {
+      "archive": "regressai-sdk-shortlisting-20261214T163533Z.zip",
+      "archive_sha256": "d37eb348b34ea55aab7e8ca2764a96e5759e4ae5e79f025433e919fe796e2684",
+      "files_verified": 8
+    },
+    "final": {
+      "archive": "regressai-evidence-20261214T172942Z.zip",
+      "archive_sha256": "dd7c49aef8fcbec8244eec8aca9198f4ac12757272d23dd945aee56556b44b42",
+      "files_verified": 37
+    }
+  },
+  "verified_source_files": 28,
+  "measured_commit": "6c1916e15e3aedcdd814ae6c41fad66ea5e3aa4f"
+}

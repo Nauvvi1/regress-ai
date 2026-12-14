@@ -1,0 +1,15 @@
+{
+  "target": "https://lab.regressai.invalid/v2",
+  "baseline": "https://lab.regressai.invalid/v1",
+  "serverless": true,
+  "sdk_installed": true,
+  "cloud_ready": true,
+  "goals": [
+    "contracts",
+    "lifecycle",
+    "validation",
+    "explore"
+  ],
+  "model": "qwen/qwen3.8-27b",
+  "provider": "groq"
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "profile": "groq",
+    "exit_code": 0,
+    "seconds": 3.497,
+    "counts": {
+      "tests": 28,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "note": "No live model or provider keys used; tests may stub SDK/Redis."
+  },
+  {
+    "profile": "openrouter",
+    "exit_code": 0,
+    "seconds": 3.061,
+    "counts": {
+      "tests": 28,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "note": "No live model or provider keys used; tests may stub SDK/Redis."
+  }
+]

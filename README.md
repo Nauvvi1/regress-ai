@@ -1,111 +1,110 @@
 # RegressAI
 
-**Evidence-backed API regression investigation, powered by OpenMinion.**
+API regression testing with OpenMinion SDK 0.1.25. An AI agent selects checks for a given investigation goal; a Python QA engine executes them, compares releases and records the actual HTTP evidence. Built for [Cortensor Hackathon #5](https://docs-v2.cortensor.network/ecosystem/hackathon-5/).
 
-RegressAI is a local, single-user QA workspace for comparing API releases. It combines model-directed investigation with deterministic HTTP assertions, isolated scenario replay, and evidence exports. Built for Cortensor Hackathon #5.
+**Contest notes:** [Building Blocks Tested](BUILDING_BLOCKS_TESTED.md) · [What We Learned](WHAT_WE_LEARNED.md)
 
-## Start locally (Python 3.11+)
+## Run locally
 
-Full agent mode:
+Python 3.12. From the repository root:
 
 ```bash
 python -m venv .venv
-# macOS/Linux
 source .venv/bin/activate
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-python -m pip install -U pip
-python -m pip install -r requirements.txt
-openminion setup --no-chat
-openminion doctor --check-turn
-python -m regressai.launch
-```
-
-Open http://127.0.0.1:8000. Select **OpenMinion agent**, confirm testing authorization, and run. The setup command configures a real provider and tool-capable model; enter an override in the UI only if needed. No API credentials are included. Keep keys in your SDK configuration/environment. The SDK may require explicit approvals for disposable lab mutations; configure a dedicated restricted local SDK profile and do not grant unrestricted filesystem/network access. See [SDK quickstart](https://www.openminion.com/docs/getting-started/quickstart-programmatic/).
-
-### Credential-free QA mode
-
-```bash
-python -m venv .venv
-# Activate as above
-python -m pip install -r requirements-base.txt
-python -m regressai.launch
-```
-
-Select **Deterministic QA**, then run. This mode executes real HTTP calls and assertions but does not use a model. It is not qualifying AI execution evidence. The UI defaults to this mode if the SDK is absent. Both modes show actual output only; there are no preloaded fake run results.
-
-The launcher starts two services on loopback:
-- 8000: RegressAI workspace/API
-- 8001: fictional Northstar Shop API, `/v1` (reference) and `/v2` (regressed release).
-
-Swagger: http://127.0.0.1:8001/v1/docs and http://127.0.0.1:8001/v2/docs. Stop with Ctrl+C. Keep the ports free before launching.
-
-## What the agent does
-
-1. The application loads the OpenAPI contract and establishes the bounded HTTP executor.
-2. OpenMinion receives decorated custom tools for discovering operations, inspecting contracts, probing concrete GET requests, reading observed evidence, and (in the lab) running business invariants or composing new sequences.
-3. The model chooses what to investigate based on tool results. It can write a new multi-request sequence with references to prior response values and an equality/inequality assertion. The Python verifier executes it against the release and reference, repeats failures, and classifies a custom assertion as a confirmed finding only if it passes on the reference and fails twice on the release.
-4. Python writes the independent evidence report, including actual status codes, redacted response bodies, durations, reproducible cURL snippets, coverage, and run history. The model's summary is separate from verified results.
-
-A successful-looking model response with no verified checks is a failed run. A failed SDK run is never silently switched to deterministic mode. Real provider execution is not yet verified in the supplied environment; see [validation status](docs/VALIDATION.md).
-
-## Demo lab
-
-The deterministic suite exercises 12 checks across 8 operations. Seven intentionally seeded regressions: response schema type, negative quantity, stock limit, duplicate order, inconsistent read-after-write, payment after cancellation, unknown coupon status. It also checks passing controls. The original clean release has zero findings. Each scenario gets an isolated fictional order namespace so repeated scenarios do not contaminate one another. Reports preserve the namespace in cURL evidence. Fixture state is ephemeral; replay complete sequences on a fresh lab namespace for clean reproduction.
-
-Captured local evidence: [JSON](evidence/deterministic-run.json), [summary](evidence/RESULTS.md). These are deterministic results, not SDK research or real-model results. The lab is intentionally defective, not a third-party vulnerability report.
-
-## Test an authorized external API
-
-Default access is limited to the built-in lab. Set `REGRESSAI_ALLOWED_TARGETS` to a comma-separated list of exact trusted base URLs before starting. Use an OpenAPI 3.x JSON spec served under that base. External targets are GET-only, and paths must match discovered operations. No redirects, traversal, query strings, arbitrary destinations, remote schema references, or non-GET external methods. The optional bearer token is used only for the target, not the reference. Reference endpoints must be accessible without that token. Do not test production systems or sensitive data. This is a local developer tool, not a multi-tenant scanner; do not expose ports publicly. Only trust configured SDK providers and profiles, and restrict their built-in tools separately from the application's HTTP tool guards. Redaction is best-effort, not a DLP guarantee. Review exported evidence before publishing.
-
-Example (macOS/Linux):
-
-```bash
-export REGRESSAI_ALLOWED_TARGETS='https://staging.example.test/api,https://reference.example.test/api'
-python -m regressai.launch
-```
-
-PowerShell: `$env:REGRESSAI_ALLOWED_TARGETS='https://staging.example.test/api,https://reference.example.test/api'`.
-
-## Reports and testing
-
-SQLite stores completed and failed runs in `data/runs.sqlite3`. Export JSON, Markdown, HTML, and JUnit XML from the workspace. The Agent trace tab shows actual application and SDK custom-tool events, not private reasoning. Coverage counts distinct observed target GET/POST operations against discovered GET/POST operations. Pass rate refers to evaluated checks, not all possible API behavior.
-
-```bash
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env
 python -m pytest -q
+python -m uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-Tests require port 8001 free. The GitHub Actions workflow runs the deterministic suite. To check a real SDK run after provider setup:
+Open http://127.0.0.1:8000. Deterministic QA requires no API key. To enable AI, set `REGRESSAI_PROVIDER=groq` and `GROQ_API_KEY` in `.env`, then restart the server. Keep `.env` private. For repeated local tests, adjust `REGRESSAI_IP_COOLDOWN_SECONDS`, `REGRESSAI_IP_DAILY_LIMIT` and `REGRESSAI_GLOBAL_DAILY_LIMIT` as needed.
+
+## Working example
+
+1. Select the demo e-commerce environment (v2 against v1).
+2. Select AI investigation, Extended, Business logic and start the run.
+3. Inspect Findings and Agent trace, then export the JSON report. Results depend on the checks selected by the model.
+
+[Recorded example A07](evidence/research/final/reports/A07.json): the SDK tool selected four business checks; all four exposed seeded regressions. [D01](evidence/research/final/reports/D01.json) is the deterministic example: 12 checks, 45 requests, seven confirmed findings and coverage of all eight API operations.
+
+## How it works
+
+```mermaid
+flowchart TD
+  A[Goal and check budget] --> B[OpenMinion Agent]
+  B --> C[run_checks tool]
+  C -->|Checks executed| E[QA engine]
+  C -->|No checks; time remains| D[SDK typed CheckPlan]
+  D -->|Validate IDs and budget| E
+  E --> F[Versioned API fixture]
+  F --> G[Reference comparison and failure replay]
+  G --> H[Report with HTTP evidence]
+```
+
+The agent chooses from a predefined catalog (Quick: up to 2 checks; Standard: 3; Extended: 4). If the first SDK turn returns without verified checks, one additional SDK turn can return a typed plan. The application validates that plan and executes it, recording `sdk_structured_plan` rather than `sdk_tool`. Model prose cannot create findings. Deterministic mode runs the full catalog without a model.
+
+The web app is stateless: each cloud run uses temporary SDK configuration, workspace and SQLite state; the fixture is isolated per run, and history is browser-local. The public-style edition accepts only the built-in fixture, not arbitrary external targets. Source: [`cloud_worker.py`](regressai/cloud_worker.py), [`engine.py`](regressai/engine.py), [`serverless.py`](regressai/serverless.py).
+
+## Evaluation
+
+14 December 2026 · OpenMinion 0.1.25 · Groq `qwen/qwen3.8-27b` · Python 3.12 on macOS x86_64 · measured commit `6c1916e15e3aedcdd814ae6c41fad66ea5e3aa4f`.
+
+| Measure | Observed result |
+|---|---:|
+| Deterministic seeded defects detected | 7/7 |
+| Clean deterministic control | 12/12 checks passed |
+| Live AI investigations completed with verified checks | 8/8 |
+| Direct SDK tool / typed-plan recovery | 6 / 2 |
+| Distinct seeded defects selected and confirmed by AI | 6/7 |
+| Clean AI control | 4/4 selected checks passed |
+| AI checks / fixture requests | 29 / 111 |
+| LLM calls / reported tokens | 32 / 80,960 |
+| AI wall time, median (range) | 36.9 s (11.3–63.0 s) |
+| Pytest (Groq and OpenRouter configurations) | 31/31 each |
+
+![Investigation outcomes](evidence/research/results.svg)
+
+### Recorded runs
+
+| Run | Goal / depth | Execution | Checks | Findings | Seconds |
+|---|---|---|---:|---:|---:|
+| [A01](evidence/research/final/reports/A01.json) | Contracts / Quick | Plan | 2 | 0 | 14.2 |
+| [A02](evidence/research/final/reports/A02.json) | Contracts / Standard | Tool | 3 | 1 | 63.0 |
+| [A03](evidence/research/final/reports/A03.json) | Contracts / Extended | Tool | 4 | 0 | 38.6 |
+| [A04](evidence/research/final/reports/A04.json) | Lifecycle / Extended | Tool | 4 | 3 | 36.5 |
+| [A05](evidence/research/final/reports/A05.json) | Validation / Extended | Plan | 4 | 2 | 11.3 |
+| [A06](evidence/research/final/reports/A06.json) | Explore / Extended | Tool | 4 | 1 | 37.4 |
+| [A07](evidence/research/final/reports/A07.json) | Lifecycle / Extended (repeat) | Tool | 4 | 4 | 36.2 |
+| [A08](evidence/research/final/reports/A08.json) | Contracts / Extended (clean) | Tool | 4 | 0 | 45.0 |
+
+The deterministic repeat [D03](evidence/research/final/reports/D03.json) found the same seven defects. [D04](evidence/research/final/reports/D04.json) compared v2 with itself: seven existing failures, zero new regressions. AI did not select the stock-limit scenario; the other six seeded defects were confirmed across the seven broken-release AI runs.
+
+## Reproduce and inspect the evidence
+
+With dependencies installed and Groq configured, stop the development server and run:
 
 ```bash
-python -m regressai.cli --mode agent --output evidence/agent-run.json
+python evidence/research/verify_evidence.py --source
+python evidence/research/final/collector.py --pause 90
 ```
 
-Use `--model` if needed. This command starts no servers; run `python -m regressai.launch` in another terminal first. The output must show real model and tool evidence before submission.
+The verifier checks 91 recorded evidence hashes and 28 measured source hashes. The collector runs the actual `/api/runs` route through FastAPI TestClient using fresh fixtures, real provider requests, a clean control and 90-second pauses after AI runs. It records reports, checks, configuration and source hashes. Keep unsuccessful and skipped trials; provider quota can interrupt a new collection.
 
-## Project layout
+| Evidence | Files |
+|---|---|
+| Final evaluation | [CSV](evidence/research/final/summary.csv) · [Aggregate](evidence/research/final/aggregate.json) · [Protocol](evidence/research/final/plan.json) · [Environment](evidence/research/final/manifest.json) |
+| Full clean control | [D02](evidence/research/final/reports/D02.json) |
+| Automated tests | [Groq XML](evidence/research/final/tests/groq.xml) · [OpenRouter XML](evidence/research/final/tests/openrouter.xml) |
+| Earlier application failures | [Baseline CSV](evidence/research/baseline/summary.csv) |
+| SDK diagnostics | [Direct provider and SDK](evidence/research/diagnostic/summary.json) · [Argument encoding](evidence/research/matched/summary.json) · [Shortlisting](evidence/research/shortlisting/summary.json) |
+| Evidence provenance | [Archive hashes](evidence/research/archive_provenance.json) |
 
-```text
-regressai/
-  agent.py          OpenMinion adapter and deterministic runner
-  engine.py         HTTP execution, contracts, assertion/replay engine
-  demo.py           versioned fictional shop fixture
-  web.py            local FastAPI workspace and report exports
-  store.py          SQLite history
-  static/           responsive vanilla HTML/CSS/JS and SVG assets
-  launch.py         portable local launcher
-  cli.py            reproducible evidence runner
-tests/              integration and safety-boundary checks
-docs/               architecture, validation, hackathon materials
-evidence/           captured deterministic evidence
-```
+### Limitations
 
-## Hackathon submission
+The model is real, but HTTP evidence comes from an isolated fictional ASGI API with known seeded defects. This evaluates model-directed check selection, not discovery of unknown vulnerabilities. The eight AI runs are a small sample; the clean AI control covers only four selected checks. The two pytest profiles execute the same suite, with mocks where appropriate; OpenRouter was not live-tested. SDK-reported token usage is not a billing export. See [What We Learned](WHAT_WE_LEARNED.md) for SDK failure cases and feedback.
 
-- [Building blocks tested](docs/BUILDING_BLOCKS_TESTED.md)
-- [What we learned](docs/WHAT_WE_LEARNED.md)
-- [Demo script and submission checklist](docs/SUBMISSION.md)
-- [Architecture](docs/ARCHITECTURE.md)
+## Deployment
 
-No submission, video, SDK bug report, or real-model execution is claimed until actually completed. See [official contest requirements](https://docs-v2.cortensor.network/ecosystem/hackathon-5/).
+The public edition is designed for Vercel Hobby. Import the repository using the FastAPI preset and Python 3.12; confirm the function duration configuration. Set `REGRESSAI_PROVIDER=groq`, `GROQ_API_KEY`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in Vercel environment variables. Suggested initial limits: `REGRESSAI_IP_DAILY_LIMIT=4`, `REGRESSAI_GLOBAL_DAILY_LIMIT=10`, `REGRESSAI_IP_COOLDOWN_SECONDS=240`. Redeploy, check `/api/config`, then run deterministic and real AI investigations; confirm cooldown rejection and report exports. No live Vercel or Redis validation is claimed by this local evaluation.
+
+A separate local-only edition (`python -m regressai.launch`) supports authorized external GET-only APIs. It uses a different workflow and was not part of this evaluation; do not expose it as an unrestricted public service.

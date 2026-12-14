@@ -1,0 +1,15 @@
+{
+  "case": "D02",
+  "control": "clean",
+  "payload": {
+    "target": "https://lab.regressai.invalid/v1",
+    "baseline": "https://lab.regressai.invalid/v1",
+    "mode": "deterministic",
+    "goal": "contracts",
+    "depth": "extended",
+    "spec_path": "/openapi.json",
+    "token": "",
+    "model": "",
+    "instructions": ""
+  }
+}

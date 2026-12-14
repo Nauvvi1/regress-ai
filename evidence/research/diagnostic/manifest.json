@@ -1,0 +1,14 @@
+{
+  "started": "2026-12-14T15:19:08.377719+00:00",
+  "model": "qwen/qwen3.8-27b",
+  "provider": "groq",
+  "sdk_version": "0.1.25",
+  "pause_after_finish": 75,
+  "worker_sha256": "327bfce0e9ed3692f9f6b6e3646f151e42ea0428a5edca3f58a3cdd2e6c1b954",
+  "plan": [
+    "P01-direct-provider-array",
+    "S01-sdk-scalar",
+    "S02-sdk-array"
+  ],
+  "note": "Synthetic lookup/selection controls only. Direct provider call uses forced function choice, not SDK orchestration; not an apples-to-apples performance comparison."
+}

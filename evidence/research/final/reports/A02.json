@@ -1,0 +1,339 @@
+{
+  "id": "c45c99facb504363a7102ed285454c83",
+  "target": "https://lab.regressai.invalid/v2",
+  "baseline": "https://lab.regressai.invalid/v1",
+  "mode": "agent",
+  "status": "completed",
+  "error": "",
+  "started": "2026-12-14T17:31:37.267010+00:00",
+  "finished": "2026-12-14T17:32:38.788894+00:00",
+  "model": {
+    "sdk_version": "0.1.25",
+    "configured_model": "qwen/qwen3.8-27b",
+    "provider": "groq",
+    "run_id": "d8bf5465089a452695e0c12a1ccf4fd3",
+    "usage": {
+      "llm_calls_count": "5",
+      "tool_calls_count": "1",
+      "total_input_tokens_used": "13357",
+      "total_output_tokens_used": "972",
+      "elapsed_ms": "56992"
+    },
+    "attempts": 1,
+    "turns": [
+      {
+        "path": "sdk_tool",
+        "run_id": "d8bf5465089a452695e0c12a1ccf4fd3",
+        "usage": {
+          "llm_calls_count": "5",
+          "tool_calls_count": "1",
+          "total_input_tokens_used": "13357",
+          "total_output_tokens_used": "972",
+          "elapsed_ms": "56992"
+        },
+        "state": {
+          "run_state": "completed",
+          "brain_status": "done",
+          "tool_loop_termination_reason": "model_final",
+          "tool_verified": "true"
+        },
+        "verified_checks": 3
+      }
+    ],
+    "selection_source": "sdk_tool",
+    "selected_catalog_ids": [
+      "get:/products/1",
+      "get:/health",
+      "get:/products/999"
+    ],
+    "summary": "Model-selected batch (sdk_tool): 3 independently evaluated checks, 1 confirmed findings. Free-text model claims are not included."
+  },
+  "total_operations": 8,
+  "covered_operations": 2,
+  "checks": [
+    {
+      "name": "contract:/products/1",
+      "category": "Contract validation",
+      "endpoint": "GET /products/{product_id}",
+      "passed": false,
+      "actual": "price: schema rule type failed",
+      "baseline_passed": true,
+      "confirmed": true,
+      "evidence_ids": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "contract:/health",
+      "category": "Contract validation",
+      "endpoint": "GET /health",
+      "passed": true,
+      "actual": "Documented response matches schema",
+      "baseline_passed": true,
+      "confirmed": false,
+      "evidence_ids": [
+        4,
+        5
+      ]
+    },
+    {
+      "name": "contract:/products/999",
+      "category": "Contract validation",
+      "endpoint": "GET /products/{product_id}",
+      "passed": true,
+      "actual": "Documented response matches schema",
+      "baseline_passed": true,
+      "confirmed": false,
+      "evidence_ids": [
+        6,
+        7
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "BUG-001",
+      "title": "contract · /products/1",
+      "category": "Contract validation",
+      "endpoint": "GET /products/{product_id}",
+      "severity": "Medium",
+      "expected": "Documented response matches schema",
+      "actual": "price: schema rule type failed",
+      "classification": "New regression",
+      "reproduced": "2/2",
+      "evidence": [
+        {
+          "id": 1,
+          "method": "GET",
+          "path": "/products/1",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 5.3,
+          "body": {
+            "id": 1,
+            "name": "Orbit keyboard",
+            "price": "49.00",
+            "stock": 20
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/products/1 -H 'X-Lab-Run: c45c99facb504363a7102ed285454c83-69a14adb76ed8541'"
+        },
+        {
+          "id": 2,
+          "method": "GET",
+          "path": "/products/1",
+          "base": "https://lab.regressai.invalid/v1",
+          "status": 200,
+          "ms": 4.2,
+          "body": {
+            "id": 1,
+            "name": "Orbit keyboard",
+            "price": 49.0,
+            "stock": 20
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v1/products/1 -H 'X-Lab-Run: c45c99facb504363a7102ed285454c83-101078b1b8a39427'"
+        },
+        {
+          "id": 3,
+          "method": "GET",
+          "path": "/products/1",
+          "base": "https://lab.regressai.invalid/v2",
+          "status": 200,
+          "ms": 3.6,
+          "body": {
+            "id": 1,
+            "name": "Orbit keyboard",
+            "price": "49.00",
+            "stock": 20
+          },
+          "curl": "curl -X GET https://lab.regressai.invalid/v2/products/1 -H 'X-Lab-Run: c45c99facb504363a7102ed285454c83-a84af1867ce14575'"
+        }
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "id": 1,
+      "method": "GET",
+      "path": "/products/1",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 5.3,
+      "body": {
+        "id": 1,
+        "name": "Orbit keyboard",
+        "price": "49.00",
+        "stock": 20
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/products/1 -H 'X-Lab-Run: c45c99facb504363a7102ed285454c83-69a14adb76ed8541'"
+    },
+    {
+      "id": 2,
+      "method": "GET",
+      "path": "/products/1",
+      "base": "https://lab.regressai.invalid/v1",
+      "status": 200,
+      "ms": 4.2,
+      "body": {
+        "id": 1,
+        "name": "Orbit keyboard",
+        "price": 49.0,
+        "stock": 20
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v1/products/1 -H 'X-Lab-Run: c45c99facb504363a7102ed285454c83-101078b1b8a39427'"
+    },
+    {
+      "id": 3,
+      "method": "GET",
+      "path": "/products/1",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 3.6,
+      "body": {
+        "id": 1,
+        "name": "Orbit keyboard",
+        "price": "49.00",
+        "stock": 20
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/products/1 -H 'X-Lab-Run: c45c99facb504363a7102ed285454c83-a84af1867ce14575'"
+    },
+    {
+      "id": 4,
+      "method": "GET",
+      "path": "/health",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 200,
+      "ms": 4.0,
+      "body": {
+        "status": "ok"
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/health -H 'X-Lab-Run: c45c99facb504363a7102ed285454c83-a34df34819e7e031'"
+    },
+    {
+      "id": 5,
+      "method": "GET",
+      "path": "/health",
+      "base": "https://lab.regressai.invalid/v1",
+      "status": 200,
+      "ms": 4.0,
+      "body": {
+        "status": "ok"
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v1/health -H 'X-Lab-Run: c45c99facb504363a7102ed285454c83-23cf202ee1369452'"
+    },
+    {
+      "id": 6,
+      "method": "GET",
+      "path": "/products/999",
+      "base": "https://lab.regressai.invalid/v2",
+      "status": 404,
+      "ms": 3.5,
+      "body": {
+        "detail": "Not found"
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v2/products/999 -H 'X-Lab-Run: c45c99facb504363a7102ed285454c83-b7e5f714174693e6'"
+    },
+    {
+      "id": 7,
+      "method": "GET",
+      "path": "/products/999",
+      "base": "https://lab.regressai.invalid/v1",
+      "status": 404,
+      "ms": 3.4,
+      "body": {
+        "detail": "Not found"
+      },
+      "curl": "curl -X GET https://lab.regressai.invalid/v1/products/999 -H 'X-Lab-Run: c45c99facb504363a7102ed285454c83-a4aa04d5b8a57a2f'"
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-12-14T17:31:37.297375+00:00",
+      "kind": "DISCOVERY",
+      "message": "Discovered 8 GET/POST operations"
+    },
+    {
+      "time": "2026-12-14T17:31:40.610997+00:00",
+      "kind": "SDK",
+      "message": "OpenMinion 0.1.25; cloud isolated batch"
+    },
+    {
+      "time": "2026-12-14T17:31:44.957846+00:00",
+      "kind": "TOOL",
+      "message": "run_checks received 3 IDs; accepted 3 (budget 3)"
+    },
+    {
+      "time": "2026-12-14T17:31:44.957866+00:00",
+      "kind": "TOOL",
+      "message": "run_checks get:/products/1, get:/health, get:/products/999"
+    },
+    {
+      "time": "2026-12-14T17:31:44.958143+00:00",
+      "kind": "CHECK",
+      "message": "contract:/products/1"
+    },
+    {
+      "time": "2026-12-14T17:31:44.963687+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/1  |  200  |  5.3 ms"
+    },
+    {
+      "time": "2026-12-14T17:31:44.968175+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/1  |  200  |  4.2 ms"
+    },
+    {
+      "time": "2026-12-14T17:31:44.971971+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/1  |  200  |  3.6 ms"
+    },
+    {
+      "time": "2026-12-14T17:31:44.972162+00:00",
+      "kind": "FINDING",
+      "message": "BUG-001 contract · /products/1"
+    },
+    {
+      "time": "2026-12-14T17:31:44.972428+00:00",
+      "kind": "CHECK",
+      "message": "contract:/health"
+    },
+    {
+      "time": "2026-12-14T17:31:44.976546+00:00",
+      "kind": "HTTP",
+      "message": "GET /health  |  200  |  4.0 ms"
+    },
+    {
+      "time": "2026-12-14T17:31:44.980630+00:00",
+      "kind": "HTTP",
+      "message": "GET /health  |  200  |  4.0 ms"
+    },
+    {
+      "time": "2026-12-14T17:31:44.980685+00:00",
+      "kind": "CHECK",
+      "message": "contract:/products/999"
+    },
+    {
+      "time": "2026-12-14T17:31:44.984258+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/999  |  404  |  3.5 ms"
+    },
+    {
+      "time": "2026-12-14T17:31:44.987741+00:00",
+      "kind": "HTTP",
+      "message": "GET /products/999  |  404  |  3.4 ms"
+    },
+    {
+      "time": "2026-12-14T17:32:38.787403+00:00",
+      "kind": "SDK",
+      "message": "sdk_tool: 3 verified checks; llm_calls_count=5, tool_calls_count=1"
+    },
+    {
+      "time": "2026-12-14T17:32:38.788772+00:00",
+      "kind": "SDK",
+      "message": "Model turn returned; 3 independently evaluated checks"
+    }
+  ],
+  "transport": "in_process_asgi",
+  "evidence_note": "Actual HTTP request/response semantics via an isolated ASGI fixture, not internet traffic. For cURL replay locally start regressai.launch and replace https://lab.regressai.invalid with http://127.0.0.1:8001; use a fresh shared X-Lab-Run namespace for each sequence."
+}

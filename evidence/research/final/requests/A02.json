@@ -1,0 +1,15 @@
+{
+  "case": "A02",
+  "control": "broken",
+  "payload": {
+    "target": "https://lab.regressai.invalid/v2",
+    "baseline": "https://lab.regressai.invalid/v1",
+    "mode": "agent",
+    "goal": "contracts",
+    "depth": "standard",
+    "spec_path": "/openapi.json",
+    "token": "",
+    "model": "",
+    "instructions": ""
+  }
+}

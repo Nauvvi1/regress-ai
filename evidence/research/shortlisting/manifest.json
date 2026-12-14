@@ -1,0 +1,15 @@
+{
+  "started": "2026-12-14T16:35:33.102046+00:00",
+  "model": "qwen/qwen3.8-27b",
+  "provider": "groq",
+  "sdk_version": "0.1.25",
+  "pause_after_finish": 90,
+  "worker_sha256": "327bfce0e9ed3692f9f6b6e3646f151e42ea0428a5edca3f58a3cdd2e6c1b954",
+  "plan": [
+    "T01-off",
+    "T02-on",
+    "T03-on",
+    "T04-off"
+  ],
+  "note": "Matched pilot with ABBA order and fresh sessions. Same model, array schema, tool name, instructions, task and expected IDs. Only the explicit runtime.tool_schema_shortlisting_enabled setting varies. Recorded value is the requested config, not an independently measured effective runtime value. Two trials per condition are exploratory, not statistical proof. No app changes."
+}

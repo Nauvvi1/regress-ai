@@ -1,0 +1,15 @@
+{
+  "started": "2026-12-14T15:51:50.922992+00:00",
+  "model": "qwen/qwen3.8-27b",
+  "provider": "groq",
+  "sdk_version": "0.1.25",
+  "pause_after_finish": 90,
+  "worker_sha256": "327bfce0e9ed3692f9f6b6e3646f151e42ea0428a5edca3f58a3cdd2e6c1b954",
+  "plan": [
+    "M01-array",
+    "M02-csv",
+    "M03-csv",
+    "M04-array"
+  ],
+  "note": "Matched pilot with ABBA order and fresh sessions. Same model, SDK configuration, tool name, instructions, task and expected IDs; argument schema and encoding-specific description differ. Two trials per encoding are exploratory, not statistical proof. No app changes."
+}

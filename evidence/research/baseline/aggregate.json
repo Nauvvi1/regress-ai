@@ -1,0 +1,11 @@
+{
+  "finished_utc": "2026-12-14T15:10:06.424898+00:00",
+  "interrupted": false,
+  "scheduled_ai_runs": 8,
+  "attempted_ai_runs": 3,
+  "completed_ai_runs_passing_evidence_checks": 1,
+  "unique_seeded_defects_across_successful_broken_ai_runs": [],
+  "seeded_defect_total": 7,
+  "seeded_defect_recall_across_runs": 0.0,
+  "note": "Recall is aggregate across selected catalog checks, not novel bug discovery or population-level generalization. Clean control only covers selected checks. Missing token metrics are unknown."
+}
