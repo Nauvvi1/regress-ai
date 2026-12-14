@@ -273,6 +273,7 @@ function renderFindings(report) {
               <span>${esc(item.base)}${esc(item.path)}</span>
               <span>${esc(item.ms)} ms</span><button type="button" class="text-btn copy" data-copy="${esc(item.curl)}">${icon('copy')} Copy cURL</button>
             </div>
+            ${item.body_truncated ? `<small>Redacted response preview; full bounded body validated${item.body_item_count != null ? ` (${esc(item.body_item_count)} items)` : '' }.</small>` : ''}
             <pre>${esc(JSON.stringify(item.body, null, 2))}</pre>
             <pre>${esc(item.curl || '')}</pre>
           </div>`).join('')}

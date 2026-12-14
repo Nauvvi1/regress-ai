@@ -16,7 +16,8 @@ from .engine import Engine, safe_path, redact
 MAX_CHECKS = 8
 MAX_REQUESTS = 1 + 3 * MAX_CHECKS
 MAX_SPEC = 256 * 1024
-MAX_BODY = 32 * 1024
+MAX_BODY = 512 * 1024
+MAX_EVIDENCE_BODY = 12 * 1024
 LABEL = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z')
 
 class Unsupported(ValueError):
@@ -82,7 +83,7 @@ class PinnedTransport:
         if p.hostname not in self.pins: self.pins[p.hostname]=resolve_public(p.hostname)
         conn=PinnedHTTPS(p.hostname,self.pins[p.hostname])
         try:
-            conn.request('GET',p.path+path,headers={'Accept':'application/json','Accept-Encoding':'identity','User-Agent':'RegressAI/0.2.11'})
+            conn.request('GET',p.path+path,headers={'Accept':'application/json','Accept-Encoding':'identity','User-Agent':'RegressAI/0.2.12'})
             response=conn.getresponse()
             if 300<=response.status<400: raise Unsupported('Redirects are not followed.')
             if response.status in (401,403): raise Unsupported('Upstream requires access or authorization; no regression inferred.')
@@ -139,6 +140,48 @@ def bounded_schema(schema,document):
     return out
 
 
+def json_response_schema(content):
+    """Resolve JSON media types, including parameters and structured JSON suffixes.
+
+    Prefer an exact application/json contract. Otherwise require agreement among
+    equally ranked variants, rather than silently choosing a versioned schema.
+    """
+    if not isinstance(content,dict): return None
+    candidates=[]
+    for key,entry in content.items():
+        if not isinstance(key,str) or not isinstance(entry,dict) or 'schema' not in entry: continue
+        media=key.split(';',1)[0].strip().lower()
+        if media=='application/json': rank=0 if ';' not in key else 1
+        elif media.startswith('application/') and media.endswith('+json') and '*' not in media: rank=2
+        elif media=='text/json': rank=3
+        else: continue
+        candidates.append((rank,entry['schema']))
+    if not candidates: return None
+    best=min(rank for rank,_ in candidates)
+    schemas=[schema for rank,schema in candidates if rank==best]
+    if any(schema!=schemas[0] for schema in schemas[1:]):
+        raise Unsupported('Ambiguous documented JSON media variants.')
+    return schemas[0]
+
+
+def evidence_body(data):
+    # Validation always uses the original body. Only the redacted report copy is
+    # capped, so large legitimate responses do not exceed the hosting output budget.
+    safe=redact(data)
+    encoded=json.dumps(safe,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode('utf-8')
+    if len(encoded)<=MAX_EVIDENCE_BODY: return safe,False,len(encoded)
+    if isinstance(safe,list):
+        preview=[]; size=2
+        for item in safe:
+            item_size=len(json.dumps(item,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode('utf-8'))
+            if size+item_size+1>MAX_EVIDENCE_BODY: break
+            preview.append(item); size+=item_size+1
+    else:
+        # Avoid slicing JSON into invalid fragments or copying unredacted content.
+        preview=None
+    return preview,True,len(encoded)
+
+
 class ExternalEngine(Engine):
     def __init__(self,target,baseline,spec_path,transport=None):
         target=validate_base(target); baseline=validate_base(baseline) if baseline else ''
@@ -149,7 +192,11 @@ class ExternalEngine(Engine):
         self._count+=1
         if self._count>MAX_REQUESTS: raise Unsupported('HTTP request budget exhausted.')
         start=time.monotonic(); status,data,valid=self.client.get(base,path,MAX_BODY if record else MAX_SPEC)
-        r={'id':len(self.requests)+1,'method':'GET','path':path,'base':base,'status':status,'ms':round((time.monotonic()-start)*1000,1),'body':redact(data) if record else data,'json_valid':valid,'curl':shlex.join(['curl','-X','GET',base+path])}
+        shown,truncated,body_size=evidence_body(data) if record else (data,False,0)
+        r={'id':len(self.requests)+1,'method':'GET','path':path,'base':base,'status':status,'ms':round((time.monotonic()-start)*1000,1),'body':shown,'json_valid':valid,'curl':shlex.join(['curl','-X','GET',base+path])}
+        if record:
+            r.update(body_truncated=truncated,redacted_body_bytes=body_size)
+            if isinstance(data,list): r['body_item_count']=len(data)
         if record:
             self.requests.append(r); self._raw[r['id']]=data; self.valid_json[r['id']]=valid; self.log('HTTP',f'GET {path} | {status} | {r["ms"]} ms')
         return r
@@ -176,8 +223,8 @@ class ExternalEngine(Engine):
         if entry is None: return ['Undocumented HTTP status '+str(response['status'])]
         if not isinstance(entry,dict) or '$ref' in entry: raise Unsupported('Response references are not supported.')
         content=entry.get('content',{})
-        schema=content.get('application/json',{}).get('schema') if isinstance(content,dict) else None
-        if schema is None: raise Unsupported('No documented application/json response schema.')
+        schema=json_response_schema(content)
+        if schema is None: raise Unsupported('No documented JSON response schema.')
         normalized=bounded_schema(schema,self.spec)
         if not self.valid_json[response['id']]: return ['Expected a JSON response body']
         error=next(Draft202012Validator(normalized).iter_errors(self._raw[response['id']]),None)
@@ -208,7 +255,7 @@ class ExternalEngine(Engine):
     def external_report(self,mode,status,error='',model=None):
         r=self.report(mode,status,error,model)
         r.update(transport='public_https_pinned_ipv4',skipped=self.skipped,request_count_including_discovery=self._count,
-                 evidence_note='External HTTPS GET checks; DNS pinned to public IPv4, no redirects or credentials. Target OpenAPI schema is used for both versions. Unsupported schemas and transport failures are skipped. Coverage counts eligible concrete public GET operations only; format annotations are not validated.')
+                 evidence_note='External HTTPS GET checks; DNS pinned to public IPv4, no redirects or credentials. Target OpenAPI schema is used for both versions. Unsupported schemas and transport failures are skipped. Coverage counts eligible concrete public GET operations only; format annotations are not validated. Full bounded JSON bodies are validated; large redacted report bodies are truncated and marked.')
         source=(model or {}).get('selection_source')
         r['execution_mode']='deterministic_fallback' if source=='deterministic_fallback' else mode
         return r

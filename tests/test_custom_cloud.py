@@ -333,3 +333,63 @@ def test_fallback_with_no_completed_http_checks_is_not_success(monkeypatch,tmp_p
     r=cc.execute_custom(params('agent'),tmp_path,T())
     assert r['status']=='failed' and not r['checks'] and not r['findings']
     assert r['execution_mode']=='deterministic_fallback' and len(r['skipped'])==3
+
+
+def versioned_json_operation(schema):
+    return {'responses':{'200':{'content':{
+        'text/plain; v=1.0':{'schema':schema},
+        'application/json; v=1.0':{'schema':schema},
+        'text/json; v=1.0':{'schema':schema},
+    }}}}
+
+
+def test_fakerestapi_failure_shape_replay(monkeypatch,tmp_path):
+    # Match the versioned content keys and the selected C05,C03,C04
+    # from the real failed report. Network and SDK are controlled here.
+    paths=['Activities','Authors','Books','CoverPhotos','Users']
+    schemas={name:{'type':'object','properties':{'id':{'type':'integer'}},'required':['id']} for name in paths}
+    schemas['Books']['properties']['description']={'type':'string'}
+    schemas['Users']['properties']['password']={'type':'string','nullable':True}
+    spec={'openapi':'3.0.1','paths':{f'/api/v1/{name}':{'get':versioned_json_operation({'type':'array','items':{'$ref':f'#/components/schemas/{name}'}})} for name in paths},'components':{'schemas':schemas}}
+    books=[{'id':i,'description':'x'*1500} for i in range(200)]
+    assert 32*1024<len(json.dumps(books).encode())<cc.MAX_BODY
+    users=[{'id':1,'password':'private-fixture-password'}]
+    photos=[{'id':i} for i in range(200)]
+    class T:
+        def get(self,base,path,limit):
+            value=spec if path=='/openapi.json' else {'Books':books,'Users':users,'CoverPhotos':photos}[path.split('/')[-1]]
+            if len(json.dumps(value).encode())>limit: raise cc.Unsupported('Response exceeds byte budget.')
+            return 200,value,True
+        def close(self): pass
+    class Agent:
+        def __init__(self,**opts): self.opts=opts
+        def __enter__(self): return self
+        def __exit__(self,*a): pass
+        def run(self,*a,**kw): return types.SimpleNamespace(run_id='replay',output=self.opts['output_type'](selection=['C05','C03','C04']),metadata={'llm_calls_count':2})
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
+    p=params('agent'); p.update(depth='standard',baseline='')
+    r=cc.execute_custom(p,tmp_path,T())
+    assert r['status']=='completed' and len(r['checks'])==3 and all(c['passed'] for c in r['checks'])
+    assert not r['findings'] and not r['skipped'] and r['request_count_including_discovery']==4
+    assert r['model']['selection_source']=='sdk_structured_plan'
+    book=next(q for q in r['requests'] if q['path'].endswith('/Books'))
+    assert book['body_truncated'] and book['body_item_count']==200 and len(book['body'])<200
+    assert 'private-fixture-password' not in json.dumps(r)
+    # An invalid item beyond the exported preview still causes a real finding.
+    books[-1]['id']='not an integer'
+    r=cc.execute_custom(p,tmp_path,T())
+    assert r['status']=='completed' and len(r['findings'])==1
+    assert next(c for c in r['checks'] if c['name'].endswith('/Books'))['confirmed']
+
+
+def test_ambiguous_versioned_json_not_guessed():
+    with pytest.raises(cc.Unsupported,match='Ambiguous'):
+        cc.json_response_schema({'application/json; v=1':{'schema':{'type':'string'}},'application/json; v=2':{'schema':{'type':'number'}}})
+
+
+def test_json_media_types_and_preference():
+    schema={'type':'array','items':{'type':'integer'}}
+    assert cc.json_response_schema({'application/problem+json; charset=UTF-8':{'schema':schema}})==schema
+    assert cc.json_response_schema({'text/json; v=1.0':{'schema':schema}})==schema
+    assert cc.json_response_schema({'text/plain':{'schema':schema}}) is None
+    assert cc.json_response_schema({'application/json':{'schema':schema},'text/json':{'schema':{'type':'string'}}})==schema
