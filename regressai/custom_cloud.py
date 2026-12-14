@@ -82,7 +82,7 @@ class PinnedTransport:
         if p.hostname not in self.pins: self.pins[p.hostname]=resolve_public(p.hostname)
         conn=PinnedHTTPS(p.hostname,self.pins[p.hostname])
         try:
-            conn.request('GET',p.path+path,headers={'Accept':'application/json','Accept-Encoding':'identity','User-Agent':'RegressAI/0.2.10'})
+            conn.request('GET',p.path+path,headers={'Accept':'application/json','Accept-Encoding':'identity','User-Agent':'RegressAI/0.2.11'})
             response=conn.getresponse()
             if 300<=response.status<400: raise Unsupported('Redirects are not followed.')
             if response.status in (401,403): raise Unsupported('Upstream requires access or authorization; no regression inferred.')
@@ -209,6 +209,8 @@ class ExternalEngine(Engine):
         r=self.report(mode,status,error,model)
         r.update(transport='public_https_pinned_ipv4',skipped=self.skipped,request_count_including_discovery=self._count,
                  evidence_note='External HTTPS GET checks; DNS pinned to public IPv4, no redirects or credentials. Target OpenAPI schema is used for both versions. Unsupported schemas and transport failures are skipped. Coverage counts eligible concrete public GET operations only; format annotations are not validated.')
+        source=(model or {}).get('selection_source')
+        r['execution_mode']='deterministic_fallback' if source=='deterministic_fallback' else mode
         return r
 
 
@@ -238,14 +240,14 @@ def _validate_ids(ids,candidates,limit):
 
 
 def _text_selection(text,candidates,limit):
-    # Only a complete, bounded comma-separated list or exact JSON object.
+    # Only a complete, bounded ID list (comma/newline separated or exact JSON).
     # Never extract IDs from prose, reasoning, URLs or an invalid plan.
     if not isinstance(text,str) or len(text)>512: return None
     text=text.strip()
     match=re.fullmatch(r'```(?:json|text)?[ \t]*\r?\n([^`]+)\r?\n```',text)
     if match: text=match.group(1).strip()
-    if re.fullmatch(r'C[0-9]{2}(?:[ \t]*,[ \t]*C[0-9]{2})*',text):
-        return _validate_ids([x.strip() for x in text.split(',')],candidates,limit)
+    if re.fullmatch(r'C[0-9]{2}(?:(?:[ \t]*,[ \t]*|[ \t]*\r?\n[ \t]*)C[0-9]{2})*',text):
+        return _validate_ids(re.findall(r'C[0-9]{2}',text),candidates,limit)
     try:
         def unique_object(pairs):
             obj={}
@@ -255,6 +257,7 @@ def _text_selection(text,candidates,limit):
             return obj
         obj=json.loads(text,object_pairs_hook=unique_object)
     except (ValueError,TypeError,RecursionError): return None
+    if isinstance(obj,list): return _validate_ids(obj,candidates,limit)
     if not isinstance(obj,dict) or set(obj)!={'selection'}: return None
     return _validate_ids(obj['selection'],candidates,limit)
 
@@ -299,7 +302,7 @@ def execute_custom(p,root,transport=None):
                 try:
                     opts={'instructions':prompt if attempt==1 else text_prompt,'tools':[],'config_path':str(cfg),'session_id':'regressai-'+e.run_id+'-plan-'+str(attempt)}
                     if attempt==1: opts['output_type']=Plan
-                    request=('Prioritize response contract regressions across distinct resources. Return the JSON selection.' if attempt==1 else 'Prioritize response contract regressions across distinct resources. Reply only with comma-separated catalog IDs.')
+                    request='Prioritize response contract regressions across distinct resources. '+(prompt if attempt==1 else text_prompt)
                     with Agent(**opts) as agent:
                         result=agent.run(request,timeout_seconds=min(75,remaining))
                     meta=getattr(result,'metadata',{}) or {}; output=getattr(result,'output',None)
@@ -319,13 +322,26 @@ def execute_custom(p,root,transport=None):
                 except Exception as exc:
                     code,last_error,retry=_sdk_failure(exc); turn['error_code']=code
                     e.log('SDK',f'Plan attempt {attempt}: {last_error}')
+                    # The SDK exposes raw_text on output validation errors. Accept it only
+                    # if the entire answer independently satisfies our exact catalog contract.
+                    if code=='sdk_output_validation':
+                        ids=_text_selection(getattr(exc,'raw_text',None),candidates,limit)
+                        if ids is not None:
+                            selected=ids; path='sdk_validated_raw_plan'; turn['status']='validated_raw'; break
                     if not retry: break
                 if attempt==1 and deadline-time.monotonic()>=15:
                     e.log('SDK','Requesting one bounded text plan via SDK; no checks executed yet.')
-            if selected is None: raise Unsupported(last_error)
+            if selected is None:
+                # No valid AI selection: keep the original attempt evidence, but do not
+                # claim AI selected the checks. Use only our discovered allowlisted catalog.
+                selected=list(candidates)[:limit]; path='deterministic_fallback'
+                model.update(fallback_reason=last_error,ai_selection_succeeded=False)
+                e.log('FALLBACK',last_error+' Running deterministic checks within the requested depth.')
+            else:
+                model['ai_selection_succeeded']=True
+                e.log('PLAN',f'Validated {path}; app executes selected public GET checks.')
             model.update(selection_source=path,selected_catalog_ids=selected)
-            e.log('PLAN',f'Validated {path}; app executes selected public GET checks.')
-            stage='checks'; e.run_selected([candidates[x] for x in selected]); model['summary']=f'{len(e.checks)} verified checks, {len(e.findings)} confirmed findings; {len(e.skipped)} skipped.'
+            stage='checks'; e.run_selected([candidates[x] for x in selected]); model['summary']=('AI plan unavailable; deterministic fallback. ' if path=='deterministic_fallback' else '')+f'{len(e.checks)} verified checks, {len(e.findings)} confirmed findings; {len(e.skipped)} skipped.'
         if not e.checks: raise Unsupported('No supported checks completed; inspect the trace.')
         return e.external_report(mode,'completed',model=model)
     except Exception as exc:

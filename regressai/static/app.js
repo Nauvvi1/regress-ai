@@ -94,7 +94,7 @@ function modeHint() {
   const mode = $('mode').value;
   const custom = environment === 'custom';
   const available = !!config.custom_ready;
-  $('mode-hint').textContent = custom ? (mode === 'agent' ? 'OpenMinion selects GET checks; RegressAI executes and verifies them.' : 'Up to 8 concrete GET checks without a model.') : '';
+  $('mode-hint').textContent = custom ? (mode === 'agent' ? 'OpenMinion selects GET checks. If no valid plan is returned, QA runs in fallback mode.' : 'Up to 8 concrete GET checks without a model.') : '';
   $('mode-hint').classList.toggle('hidden', !custom);
   $('start').innerHTML = icon(running ? 'activity' : 'circle-play') + (running ? 'Running…' : 'Run investigation');
   document.querySelectorAll('.env-card, .suggestion-chip, #mode, #scenario, #instructions, #target, #baseline, #spec').forEach(node => { node.disabled = running; });
@@ -167,6 +167,9 @@ function render() {
   const requests = report?.requests || [];
 
   setStatus(report?.status || 'ready');
+  if (report?.execution_mode === 'deterministic_fallback' && report.status === 'completed') {
+    $('run-status').innerHTML = '<span class="status-dot"></span>Completed (QA fallback)';
+  }
   $('m-checks').textContent = done ? checks.length : '-';
   $('m-checks-sub').textContent = done ? `${report.request_count_including_discovery ?? requests.length} HTTP requests` : 'Awaiting execution';
   $('m-pass').textContent = done ? percentPassed(checks) : '-';
@@ -179,7 +182,7 @@ function render() {
   } else if (report.status === 'running') {
     $('run-description').textContent = `${report.mode === 'agent' ? 'AI investigation' : 'Deterministic QA'} · Execution in progress`;
   } else {
-    $('run-description').textContent = `${report.mode === 'agent' ? 'OpenMinion agent' : 'Deterministic QA'} · ${new Date(report.started).toLocaleString()}`;
+    $('run-description').textContent = `${report.execution_mode === 'deterministic_fallback' ? 'Deterministic QA (AI fallback)' : report.mode === 'agent' ? 'OpenMinion agent' : 'Deterministic QA'} · ${new Date(report.started).toLocaleString()}`;
   }
   renderView();
 }
@@ -218,8 +221,8 @@ function renderOverview(report) {
         <div class="summary-row"><span>Existing / unbaselined</span><b>${Math.max(0, findings.length - regressionCount)}</b></div>
         <div class="summary-row"><span>HTTP requests</span><b>${report.request_count_including_discovery ?? report.requests.length}</b></div>
         <div class="summary-row"><span>Duration</span><b>${report.finished ? `${Math.max(0, Math.round((new Date(report.finished) - new Date(report.started)) / 100) / 10)} s` : '-'}</b></div>
-        <div class="summary-row"><span>Runtime</span><b>${esc(report.model?.sdk_version ? `SDK ${report.model.sdk_version}` : (report.mode === 'agent' ? 'OpenMinion AI' : 'Deterministic QA'))}</b></div>
-        ${report.model?.selection_source ? `<div class="summary-row"><span>Selection path</span><b>${esc(({sdk_tool:'SDK tool',sdk_structured_plan:'SDK plan · app execution',sdk_text_plan:'SDK text plan · app execution',none:'No verified selection'})[report.model.selection_source] || 'Unknown')}</b></div>` : ''}
+        <div class="summary-row"><span>Runtime</span><b>${esc(report.execution_mode === 'deterministic_fallback' ? 'Deterministic QA (AI fallback)' : report.model?.sdk_version ? `SDK ${report.model.sdk_version}` : (report.mode === 'agent' ? 'OpenMinion AI' : 'Deterministic QA'))}</b></div>
+        ${report.model?.selection_source ? `<div class="summary-row"><span>Selection path</span><b>${esc(({sdk_tool:'SDK tool',sdk_structured_plan:'SDK plan · app execution',sdk_text_plan:'SDK text plan · app execution',sdk_validated_raw_plan:'SDK raw plan · app validated',deterministic_fallback:'Deterministic fallback (not AI-selected)',none:'No verified selection'})[report.model.selection_source] || 'Unknown')}</b></div>` : ''}
         ${report.skipped?.length ? `<div class="summary-row"><span>Skipped / inconclusive</span><b>${report.skipped.length}</b></div>` : ''}
         <div class="summary-text">${esc(summaryText)}</div>
       </section>
@@ -295,7 +298,7 @@ function renderHistory() {
       ${icon('clock')}
       <span>
         <strong>${esc(item.target)}</strong>
-        <small>${esc(new Date(item.started).toLocaleString())} · ${esc(item.mode)} · ${item.checks?.length || 0} checks</small>
+        <small>${esc(new Date(item.started).toLocaleString())} · ${esc(item.execution_mode || item.mode)} · ${item.checks?.length || 0} checks</small>
       </span>
       <span class="pill">${item.findings?.length || 0} findings · ${esc(item.status)}</span>
       ${icon('chevron')}
@@ -339,7 +342,10 @@ function xmlEscape(text) {
 function markdownReport(report) {
   const lines = [
     '# RegressAI run',
-    `Mode: ${report.mode} | Status: ${report.status}`,
+    `Requested mode: ${report.mode} | Status: ${report.status}`,
+    `Execution mode: ${report.execution_mode || report.mode}`,
+    `Selection path: ${report.model?.selection_source || 'deterministic'}`,
+    report.model?.fallback_reason || '',
     `Target: ${report.target}`,
     `Reference: ${report.baseline || 'None'}`,
     `Checks: ${report.checks.length} | Findings: ${report.findings.length}`,
@@ -372,7 +378,7 @@ function exportLocal(report, format) {
     text = `<!doctype html><meta charset="utf-8"><title>RegressAI report</title><pre style="white-space:pre-wrap;font:15px system-ui">${esc(markdownReport(report))}</pre>`;
     type = 'text/html';
   } else if (format === 'xml') {
-    text = `<?xml version="1.0" encoding="UTF-8"?><testsuite name="RegressAI" tests="${report.checks.length}" failures="${report.checks.filter((c) => !c.passed).length}" errors="0">${report.checks.map((check) => `<testcase name="${xmlEscape(check.name)}" classname="${xmlEscape(check.category)}">${check.passed ? '' : `<failure message="${xmlEscape(check.actual)}">${xmlEscape(check.actual)}</failure>`}</testcase>`).join('')}</testsuite>`;
+    text = `<?xml version="1.0" encoding="UTF-8"?><testsuite name="RegressAI (${xmlEscape(report.execution_mode || report.mode)})" tests="${report.checks.length}" failures="${report.checks.filter((c) => !c.passed).length}" errors="0">${report.checks.map((check) => `<testcase name="${xmlEscape(check.name)}" classname="${xmlEscape(check.category)}">${check.passed ? '' : `<failure message="${xmlEscape(check.actual)}">${xmlEscape(check.actual)}</failure>`}</testcase>`).join('')}</testsuite>`;
     type = 'application/xml';
   } else {
     return;

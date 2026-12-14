@@ -138,7 +138,7 @@ def test_external_sdk_plan_uses_no_network_tools(monkeypatch,tmp_path):
     assert r['model']['selection_source']=='sdk_structured_plan'
 
 
-def test_external_invalid_sdk_plan_never_executes(monkeypatch,tmp_path):
+def test_external_invalid_sdk_plan_uses_only_deterministic_catalog(monkeypatch,tmp_path):
     class Agent:
         def __init__(self,**opts): self.opts=opts
         def __enter__(self): return self
@@ -146,7 +146,10 @@ def test_external_invalid_sdk_plan_never_executes(monkeypatch,tmp_path):
         def run(self,*a,**kw): return types.SimpleNamespace(run_id='mock',output=self.opts['output_type'](selection=['C01','C01']) if 'output_type' in self.opts else None,text='C01,C01',metadata={})
     monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
     t=FakeTransport(); r=cc.execute_custom(params('agent'),tmp_path,t)
-    assert r['status']=='failed' and not r['checks'] and t.calls==[(TARGET_URL,'/openapi.json')]
+    assert r['status']=='completed' and len(r['checks'])==3
+    assert r['execution_mode']=='deterministic_fallback' and not r['model']['ai_selection_succeeded']
+    assert r['model']['selection_source']=='deterministic_fallback'
+    assert all(t[1] in ('/openapi.json','/health','/inventory','/product') for t in t.calls)
 
 
 def test_custom_route_admission(monkeypatch):
@@ -232,9 +235,10 @@ def test_external_sdk_rate_limit_does_not_retry(monkeypatch,tmp_path):
         def run(self,*a,**kw): raise RuntimeError('429 rate limit private payload')
     monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
     t=FakeTransport(); r=cc.execute_custom(params('agent'),tmp_path,t)
-    assert r['status']=='failed' and len(sessions)==1 and not r['checks'] and not r['findings']
+    assert r['status']=='completed' and len(sessions)==1 and len(r['checks'])==3 and len(r['findings'])==2
+    assert r['execution_mode']=='deterministic_fallback' and not r['model']['ai_selection_succeeded']
     assert r['model']['turns'][0]['error_code']=='provider_rate_limit'
-    assert 'private payload' not in json.dumps(r) and t.calls==[(TARGET_URL,'/openapi.json')]
+    assert 'private payload' not in json.dumps(r) and len(t.calls)==9
 
 
 def test_external_sdk_invalid_plan_then_valid(monkeypatch,tmp_path):
@@ -252,11 +256,11 @@ def test_external_sdk_invalid_plan_then_valid(monkeypatch,tmp_path):
     assert r['model']['turns'][0]['error_code']=='invalid_plan'
 
 
-@pytest.mark.parametrize('bad',['C01,C01','C99','C01,C02,C03','I choose C01','C01\nC02','{"selection":["C01"],"extra":true}','{"selection":["C01"],"selection":["C02"]}','{"selection":[1]}','C01, https://example.com',''])
+@pytest.mark.parametrize('bad',['C01,C01','C99','C01,C02,C03','I choose C01','{"selection":["C01"],"extra":true}','{"selection":["C01"],"selection":["C02"]}','{"selection":[1]}','C01, https://example.com',''])
 def test_text_plan_rejects_invalid_selection(bad):
     assert cc._text_selection(bad,{'C01':'/a','C02':'/b','C03':'/c'},2) is None
 
-@pytest.mark.parametrize('text',['C02, C01','{"selection":["C02","C01"]}','```json\n{"selection":["C02","C01"]}\n```'])
+@pytest.mark.parametrize('text',['C02, C01','C02\nC01','["C02","C01"]','{"selection":["C02","C01"]}','```json\n{"selection":["C02","C01"]}\n```'])
 def test_text_plan_accepts_only_bounded_exact_ids(text):
     assert cc._text_selection(text,{'C01':'/a','C02':'/b'},2)==['C02','C01']
 
@@ -277,3 +281,55 @@ def test_external_validation_error_recovers_via_text(monkeypatch,tmp_path):
     assert r['model']['turns'][0]['error_code']=='sdk_output_validation'
     assert r['model']['turns'][1]['path']=='sdk_text_plan'
     assert 'private rejected response' not in json.dumps(r)
+
+
+def test_exact_report_failure_recovers_deterministically_at_quick_depth(monkeypatch,tmp_path):
+    class AgentOutputValidationError(Exception): pass
+    class Agent:
+        def __init__(self,**opts): self.opts=opts
+        def __enter__(self): return self
+        def __exit__(self,*a): pass
+        def run(self,*a,**kw):
+            if 'output_type' in self.opts: raise AgentOutputValidationError('rejected')
+            return types.SimpleNamespace(run_id='real-shape',text='unusable reply',metadata={'llm_calls_count':1,'run_state':'completed'})
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
+    p=params('agent'); p['depth']='quick'; p['baseline']=''
+    r=cc.execute_custom(p,tmp_path,FakeTransport())
+    assert r['status']=='completed' and len(r['checks'])==2 and r['mode']=='agent'
+    assert r['execution_mode']=='deterministic_fallback' and r['model']['selection_source']=='deterministic_fallback'
+    assert r['model']['ai_selection_succeeded'] is False
+    assert [t['error_code'] for t in r['model']['turns']]==['sdk_output_validation','invalid_plan']
+    assert r['model']['selected_catalog_ids']==['C01','C02'] and r['model']['usage']['llm_calls_count']==1
+    assert any(e['kind']=='FALLBACK' for e in r['events'])
+
+
+def test_exact_raw_output_independently_validated(monkeypatch,tmp_path):
+    class AgentOutputValidationError(Exception):
+        raw_text='["C02","C03"]'
+    class Agent:
+        def __init__(self,**opts): pass
+        def __enter__(self): return self
+        def __exit__(self,*a): pass
+        def run(self,*a,**kw): raise AgentOutputValidationError('private')
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
+    r=cc.execute_custom(params('agent'),tmp_path,FakeTransport())
+    assert r['status']=='completed' and len(r['checks'])==2 and len(r['findings'])==2
+    assert r['execution_mode']=='agent' and r['model']['selection_source']=='sdk_validated_raw_plan'
+    assert r['model']['attempts']==1 and r['model']['ai_selection_succeeded'] is True
+    assert r['model']['turns'][0]['status']=='validated_raw'
+
+
+def test_fallback_with_no_completed_http_checks_is_not_success(monkeypatch,tmp_path):
+    class Agent:
+        def __init__(self,**opts): pass
+        def __enter__(self): return self
+        def __exit__(self,*a): pass
+        def run(self,*a,**kw): return types.SimpleNamespace(run_id='mock',text='invalid',metadata={})
+    class T(FakeTransport):
+        def get(self,base,path,limit):
+            if path!='/openapi.json': raise OSError('timeout')
+            return super().get(base,path,limit)
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
+    r=cc.execute_custom(params('agent'),tmp_path,T())
+    assert r['status']=='failed' and not r['checks'] and not r['findings']
+    assert r['execution_mode']=='deterministic_fallback' and len(r['skipped'])==3
