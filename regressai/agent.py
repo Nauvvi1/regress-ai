@@ -38,7 +38,7 @@ def run_agent(engine, instructions, model=''):
             return json.dumps(engine.scenario(name))
         @tool(idempotent=False,dangerous=False)
         def check_lab_sequence(title:str,steps_json:str,assertion_json:str) -> str:
-            """Design a new lab hypothesis, 1–6 steps. JSON steps [{method,path,body?,key?}]. Reference earlier zero-based responses as $0.body.id or $0.status; interpolate paths /orders/{$0.body.id}. Assertion JSON {left,op:eq or ne,right}. Python evaluates and replays it; fictional orders only."""
+            """Design a new lab hypothesis, 1-6 steps. JSON steps [{method,path,body?,key?}]. Reference earlier zero-based responses as $0.body.id or $0.status; interpolate paths /orders/{$0.body.id}. Assertion JSON {left,op:eq or ne,right}. Python evaluates and replays it; fictional orders only."""
             engine.log('TOOL','check_lab_sequence '+title)
             return json.dumps(custom_sequence(engine,title,steps_json,assertion_json))
         tools.extend([verify_lab_scenario,check_lab_sequence])

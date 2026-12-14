@@ -184,7 +184,7 @@ def custom_sequence(engine, title, steps_json, assertion_json):
     """Model-authored lab scenario, independently evaluated and replayed."""
     if not engine.lab or (engine.baseline and engine.baseline not in engine.lab_urls): raise ValueError('Custom sequences require the fictional lab')
     steps=json.loads(steps_json); assertion=json.loads(assertion_json)
-    if not isinstance(steps,list) or not 1<=len(steps)<=6: raise ValueError('Supply 1–6 steps')
+    if not isinstance(steps,list) or not 1<=len(steps)<=6: raise ValueError('Supply 1-6 steps')
     if not isinstance(assertion,dict) or set(assertion)!={'left','op','right'} or assertion['op'] not in ('eq','ne'): raise ValueError('Assertion requires left, op (eq/ne), right')
     name='custom:'+re.sub(r'[^a-zA-Z0-9_-]+','-',title)[:65]
     def one(base,ns):

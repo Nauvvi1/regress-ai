@@ -70,7 +70,7 @@ def execute(goal,target,baseline,root,depth="extended"):
             if not valid:
                 return json.dumps({'error':'No valid catalog IDs. Choose exact IDs from the supplied catalog.'})
             return execute_batch(valid,'sdk_tool')
-        prompt=('You select API checks in an isolated fictional shop. Use run_checks exactly once with 1–4 catalog IDs; choose appropriate checks for the goal. Do not use any other tools. Finish briefly after the tool returns. Catalog: '+', '.join(candidates)+f'. The server will execute at most {limit} selected checks. Put your highest priority first.')
+        prompt=('You select API checks in an isolated fictional shop. Use run_checks exactly once with 1-4 catalog IDs; choose appropriate checks for the goal. Do not use any other tools. Finish briefly after the tool returns. Catalog: '+', '.join(candidates)+f'. The server will execute at most {limit} selected checks. Put your highest priority first.')
         e.log('SDK','OpenMinion '+version('openminion')+'; cloud isolated batch')
         deadline=time.monotonic()+180
         result=None
@@ -105,7 +105,7 @@ def execute(goal,target,baseline,root,depth="extended"):
             if remaining>=15:
                 attempts+=1
                 e.log('SDK','No verified tool checks on first turn; requesting one validated structured plan via SDK')
-                plan_prompt=('Select checks only; do not execute tools or report findings. Return a JSON object with the single field selection, a list of 1–'+str(limit)+' distinct exact catalog IDs. Catalog: '+', '.join(candidates)+'. Put highest priority first.')
+                plan_prompt=('Select checks only; do not execute tools or report findings. Return a JSON object with the single field selection, a list of 1-'+str(limit)+' distinct exact catalog IDs. Catalog: '+', '.join(candidates)+'. Put highest priority first.')
                 # Fresh session; a typed SDK result is not a tool invocation. Never count it as one.
                 with Agent(instructions=plan_prompt,tools=[],output_type=CheckPlan,config_path=str(cfg),session_id='regressai-'+e.run_id+'-plan') as agent:
                     result=agent.run(goal_text,timeout_seconds=remaining)

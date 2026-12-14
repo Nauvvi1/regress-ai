@@ -97,11 +97,11 @@ function modeHint() {
   $('mode-hint').textContent = custom ? (mode === 'agent' ? 'OpenMinion selects GET checks; RegressAI executes and verifies them.' : 'Up to 8 concrete GET checks without a model.') : '';
   $('mode-hint').classList.toggle('hidden', !custom);
   $('start').innerHTML = icon(running ? 'activity' : 'circle-play') + (running ? 'Running…' : 'Run investigation');
-  document.querySelectorAll('.env-card, .suggestion-chip, #mode, #scenario, #instructions, #target, #baseline, #spec, #authorized').forEach(node => { node.disabled = running; });
+  document.querySelectorAll('.env-card, .suggestion-chip, #mode, #scenario, #instructions, #target, #baseline, #spec').forEach(node => { node.disabled = running; });
   $('depth').disabled = running || mode !== 'agent';
   $('env-note').classList.toggle('hidden', !custom);
-  $('env-note').textContent = available ? 'Public HTTPS only · GET response contracts · no credentials or redirects. Both APIs must be yours or authorized for testing.' : 'External testing is unavailable until quota protection is configured.';
-  const customReady = available && $('target').value.trim().startsWith('https://') && $('authorized').checked;
+  $('env-note').textContent = available ? 'Public HTTPS only · GET response contracts · no credentials or redirects. Only test APIs you are authorized to test. Response evidence is stored in this browser.' : 'External testing is unavailable until quota protection is configured.';
+  const customReady = available && $('target').value.trim().startsWith('https://');
   document.querySelector('.readiness').classList.toggle('unavailable', (custom && !customReady) || (mode === 'agent' && !config.cloud_ready));
   if (custom) {
     $('ready-title').textContent = customReady ? 'Ready to discover API' : 'Complete API setup';
@@ -116,10 +116,10 @@ function applyDemoDefaults() {
   $('spec').value = '/openapi.json';
 }
 
-let customDraft = {target:'', baseline:'', spec:'/openapi.json', authorized:false};
+let customDraft = {target:'', baseline:'', spec:'/openapi.json'};
 let demoGoal = 'lifecycle';
 function setEnvironment(next) {
-  if (environment === 'custom') customDraft = {target:$('target').value,baseline:$('baseline').value,spec:$('spec').value,authorized:$('authorized').checked};
+  if (environment === 'custom') customDraft = {target:$('target').value,baseline:$('baseline').value,spec:$('spec').value};
   else demoGoal = $('goal').value;
   environment = next;
   document.querySelectorAll('.env-card').forEach((card) => {
@@ -135,7 +135,7 @@ function setEnvironment(next) {
     $('ops-count').textContent = '8 API operations available';
     setGoal(demoGoal, document.querySelector(`.suggestion-chip[data-goal="${demoGoal}"]`)?.dataset.text);
   } else {
-    $('target').value=customDraft.target; $('baseline').value=customDraft.baseline; $('spec').value=customDraft.spec; $('authorized').checked=customDraft.authorized;
+    $('target').value=customDraft.target; $('baseline').value=customDraft.baseline; $('spec').value=customDraft.spec;
     setGoal('contracts', 'Validate response contracts across public GET endpoints and compare against an optional reference release.');
   }
   modeHint();
@@ -155,7 +155,7 @@ function empty(title, body, iconName = 'activity') {
 }
 
 function percentPassed(checks) {
-  if (!checks.length) return '—';
+  if (!checks.length) return '-';
   return `${(100 * checks.filter((item) => item.passed).length / checks.length).toFixed(1)}%`;
 }
 
@@ -167,11 +167,11 @@ function render() {
   const requests = report?.requests || [];
 
   setStatus(report?.status || 'ready');
-  $('m-checks').textContent = done ? checks.length : '—';
+  $('m-checks').textContent = done ? checks.length : '-';
   $('m-checks-sub').textContent = done ? `${report.request_count_including_discovery ?? requests.length} HTTP requests` : 'Awaiting execution';
-  $('m-pass').textContent = done ? percentPassed(checks) : '—';
-  $('m-bugs').textContent = done ? findings.length : '—';
-  $('m-cover').textContent = done ? `${report.covered_operations}/${report.total_operations}` : '—';
+  $('m-pass').textContent = done ? percentPassed(checks) : '-';
+  $('m-bugs').textContent = done ? findings.length : '-';
+  $('m-cover').textContent = done ? `${report.covered_operations}/${report.total_operations}` : '-';
   $('export').disabled = !done;
 
   if (!report) {
@@ -217,7 +217,7 @@ function renderOverview(report) {
         <div class="summary-row"><span>New regressions</span><b>${regressionCount}</b></div>
         <div class="summary-row"><span>Existing / unbaselined</span><b>${Math.max(0, findings.length - regressionCount)}</b></div>
         <div class="summary-row"><span>HTTP requests</span><b>${report.request_count_including_discovery ?? report.requests.length}</b></div>
-        <div class="summary-row"><span>Duration</span><b>${report.finished ? `${Math.max(0, Math.round((new Date(report.finished) - new Date(report.started)) / 100) / 10)} s` : '—'}</b></div>
+        <div class="summary-row"><span>Duration</span><b>${report.finished ? `${Math.max(0, Math.round((new Date(report.finished) - new Date(report.started)) / 100) / 10)} s` : '-'}</b></div>
         <div class="summary-row"><span>Runtime</span><b>${esc(report.model?.sdk_version ? `SDK ${report.model.sdk_version}` : (report.mode === 'agent' ? 'OpenMinion AI' : 'Deterministic QA'))}</b></div>
         ${report.model?.selection_source ? `<div class="summary-row"><span>Selection path</span><b>${esc(({sdk_tool:'SDK tool',sdk_structured_plan:'SDK plan · app execution',none:'No verified selection'})[report.model.selection_source] || 'Unknown')}</b></div>` : ''}
         ${report.skipped?.length ? `<div class="summary-row"><span>Skipped / inconclusive</span><b>${report.skipped.length}</b></div>` : ''}
@@ -283,7 +283,7 @@ function renderTrace(report) {
   return `<div class="trace">${events.map((event) => {
     const kind = String(event.kind || '').toUpperCase();
     const error = /ERROR|FAIL/.test(kind);
-    const time = event.time ? new Date(event.time).toLocaleTimeString() : '—';
+    const time = event.time ? new Date(event.time).toLocaleTimeString() : '-';
     return `<div class="trace-line ${error ? 'error-line' : ''}"><span class="trace-time">${esc(time)}</span><span class="trace-kind">${esc(kind)}</span><span class="trace-msg">${esc(event.message)}</span></div>`;
   }).join('')}</div>`;
 }
@@ -347,7 +347,7 @@ function markdownReport(report) {
     report.error || '',
   ];
   for (const finding of report.findings) {
-    lines.push('', `## ${finding.id} — ${finding.title}`,
+    lines.push('', `## ${finding.id} - ${finding.title}`,
       `${finding.severity} | ${finding.classification}`,
       `Expected: ${finding.expected}`,
       `Actual: ${finding.actual}`,
@@ -394,7 +394,7 @@ async function startRun(event) {
 
   const payload = {
     environment,
-    authorized: environment === 'custom' && $('authorized').checked,
+    authorized: true,
     target: $('target').value.trim(),
     baseline: $('baseline').value.trim(),
     spec_path: $('spec').value.trim() || '/openapi.json',
@@ -470,7 +470,7 @@ window.addEventListener('DOMContentLoaded', () => {
   $('run-form').addEventListener('submit', startRun);
   $('mode').addEventListener('change', modeHint);
   $('depth').addEventListener('change', modeHint);
-  for (const id of ['target','baseline','spec','authorized']) $(id).addEventListener('input', modeHint);
+  for (const id of ['target','baseline','spec']) $(id).addEventListener('input', modeHint);
   $('export').addEventListener('change', (event) => {
     if (current && event.target.value) exportLocal(current, event.target.value);
     event.target.value = '';

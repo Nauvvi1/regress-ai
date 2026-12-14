@@ -203,3 +203,49 @@ def test_response_status_range(tmp_path):
     r=doc['paths']['/health']['get']['responses'];r['2XX']=r.pop('200')
     out=cc.execute_custom(params(),tmp_path,FakeTransport(doc))
     assert out['status']=='completed' and next(c for c in out['checks'] if c['name']=='contract:/health')['passed']
+
+
+def test_external_sdk_recovers_with_fresh_plan(monkeypatch,tmp_path):
+    sessions=[]
+    class Agent:
+        def __init__(self,**opts): self.opts=opts; sessions.append(opts['session_id'])
+        def __enter__(self): return self
+        def __exit__(self,*a): pass
+        def run(self,*a,**kw):
+            if len(sessions)==1: raise RuntimeError('private provider payload')
+            return types.SimpleNamespace(run_id='retry',output=self.opts['output_type'](selection=['C02']),metadata={'llm_calls_count':2})
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
+    r=cc.execute_custom(params('agent'),tmp_path,FakeTransport())
+    assert r['status']=='completed' and len(r['checks'])==1 and len(set(sessions))==2
+    assert r['model']['attempts']==2 and r['model']['selection_source']=='sdk_structured_plan'
+    assert r['model']['turns'][0]['error_code']=='sdk_error' and r['model']['turns'][1]['status']=='validated'
+    assert 'private provider payload' not in json.dumps(r)
+
+
+def test_external_sdk_rate_limit_does_not_retry(monkeypatch,tmp_path):
+    sessions=[]
+    class Agent:
+        def __init__(self,**opts): sessions.append(opts['session_id'])
+        def __enter__(self): return self
+        def __exit__(self,*a): pass
+        def run(self,*a,**kw): raise RuntimeError('429 rate limit private payload')
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
+    t=FakeTransport(); r=cc.execute_custom(params('agent'),tmp_path,t)
+    assert r['status']=='failed' and len(sessions)==1 and not r['checks'] and not r['findings']
+    assert r['model']['turns'][0]['error_code']=='provider_rate_limit'
+    assert 'private payload' not in json.dumps(r) and t.calls==[(TARGET_URL,'/openapi.json')]
+
+
+def test_external_sdk_invalid_plan_then_valid(monkeypatch,tmp_path):
+    sessions=[]
+    class Agent:
+        def __init__(self,**opts): self.opts=opts; sessions.append(opts['session_id'])
+        def __enter__(self): return self
+        def __exit__(self,*a): pass
+        def run(self,*a,**kw):
+            ids=['C99'] if len(sessions)==1 else ['C01']
+            return types.SimpleNamespace(run_id=str(len(sessions)),output=self.opts['output_type'](selection=ids),metadata={'llm_calls_count':1})
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent)); monkeypatch.setattr(cc,'version',lambda _: '0.1.25')
+    r=cc.execute_custom(params('agent'),tmp_path,FakeTransport())
+    assert r['status']=='completed' and len(r['checks'])==1 and r['model']['usage']['llm_calls_count']==2
+    assert r['model']['turns'][0]['error_code']=='invalid_plan'

@@ -65,7 +65,7 @@ def markdown(r):
     lines=['# RegressAI run',f"Mode: {r['mode']} | Status: {r['status']}",f"Target: {r['target']}",f"Reference: {r['baseline'] or 'None'}",f"Checks: {len(r['checks'])} | Findings: {len(r['findings'])}", '']
     if r['error']: lines+=['Error: '+r['error'],'']
     for f in r['findings']:
-        lines += [f"## {f['id']} — {f['title']}",f"{f['severity']} | {f['classification']}",f"Expected: {f['expected']}",f"Actual: {f['actual']}",f"Reproduced: {f['reproduced']}", 'Evidence:']
+        lines += [f"## {f['id']} - {f['title']}",f"{f['severity']} | {f['classification']}",f"Expected: {f['expected']}",f"Actual: {f['actual']}",f"Reproduced: {f['reproduced']}", 'Evidence:']
         for e in f['evidence']: lines += [f"- {e['method']} {e['base']}{e['path']} ({e['status']})",'```sh',e['curl'],'```']
     return '\n'.join(lines)+'\n'
 def junit(r):

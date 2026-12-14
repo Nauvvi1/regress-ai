@@ -796,7 +796,7 @@ footer svg { width: 15px; height: 15px; }
   }
 }
 
-/* Investigation form — match the reference, not browser-native controls. */
+/* Investigation form - match the reference, not browser-native controls. */
 .setup { padding: 24px; }
 .setup-icon { color: #a4c4ff; display: inline-flex; align-items: center; }
 .setup-icon svg { width: 23px; height: 23px; }
@@ -831,7 +831,7 @@ footer svg { width: 15px; height: 15px; }
 
 .goal-help { display:block; font-size:11px; color:var(--muted); margin-top:6px; font-weight:400; }
 
-/* v0.2.7 — single workspace, one navigation strip. */
+/* v0.2.7 - single workspace, one navigation strip. */
 main { margin-left: 0; }
 .topbar { padding: 0; height: auto; min-height: 70px; border-bottom: 1px solid var(--line); }
 .topbar-inner { width: 100%; max-width: 1152px; margin: 0 auto; padding: 12px 36px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
@@ -855,5 +855,3 @@ main { margin-left: 0; }
 }
 @media (max-width: 360px) { .topbar .brand small { display: none; } .header-meta { max-width: 145px; } }
 
-.custom-authorization {display:flex; align-items:center; gap:9px; margin-top:14px; font-size:12px; color:var(--muted,#a9b5c7); line-height:1.5;}
-.custom-authorization input {width:16px; height:16px; flex:none; accent-color:#8eb7f5;}
