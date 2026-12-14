@@ -92,35 +92,22 @@ function setStatus(status) {
 
 function modeHint() {
   const mode = $('mode').value;
-  const envNote = $('env-note');
-  const runningOnDemo = environment === 'demo';
-  const cloud = !!config.serverless;
-
-  let hint = '';
-  if (mode === 'agent') {
-    hint = runningOnDemo
-      ? ''
-      : 'Custom API testing requires the separate local edition.';
-  } else {
-    hint = runningOnDemo
-      ? 'Deterministic QA runs real isolated requests against the demo lab without calling a model.'
-      : 'Deterministic QA runs contract and behavior checks without using an LLM.';
-  }
-  $('mode-hint').textContent = hint;
-  $('mode-hint').classList.toggle('hidden', !hint);
-
+  const custom = environment === 'custom';
+  const available = !!config.custom_ready;
+  $('mode-hint').textContent = custom ? (mode === 'agent' ? 'OpenMinion selects GET checks; RegressAI executes and verifies them.' : 'Up to 8 concrete GET checks without a model.') : '';
+  $('mode-hint').classList.toggle('hidden', !custom);
   $('start').innerHTML = icon(running ? 'activity' : 'circle-play') + (running ? 'Running…' : 'Run investigation');
-  document.querySelectorAll('.env-card, .suggestion-chip, #mode, #depth, #scenario, #instructions').forEach(node => { node.disabled = running; });
-  document.querySelector('.readiness').classList.toggle('unavailable', environment === 'custom' || (mode === 'agent' && !config.cloud_ready));
+  document.querySelectorAll('.env-card, .suggestion-chip, #mode, #scenario, #instructions, #target, #baseline, #spec, #authorized').forEach(node => { node.disabled = running; });
   $('depth').disabled = running || mode !== 'agent';
-  if (environment === 'custom' && cloud) {
-    envNote.textContent = 'The public demo is limited to the built-in lab. For a custom API, launch the local edition (python -m regressai.launch).';
-    envNote.classList.remove('hidden');
-    $('start').disabled = true;
-  } else {
-    envNote.classList.add('hidden');
-    $('start').disabled = running || !initialized || (mode === 'agent' && !config.cloud_ready);
+  $('env-note').classList.toggle('hidden', !custom);
+  $('env-note').textContent = available ? 'Public HTTPS only · GET response contracts · no credentials or redirects. Both APIs must be yours or authorized for testing.' : 'External testing is unavailable until quota protection is configured.';
+  const customReady = available && $('target').value.trim().startsWith('https://') && $('authorized').checked;
+  document.querySelector('.readiness').classList.toggle('unavailable', (custom && !customReady) || (mode === 'agent' && !config.cloud_ready));
+  if (custom) {
+    $('ready-title').textContent = customReady ? 'Ready to discover API' : 'Complete API setup';
+    $('ops-count').textContent = 'OpenAPI 3.x · public concrete GET endpoints';
   }
+  $('start').disabled = running || !initialized || (mode === 'agent' && !config.cloud_ready) || (custom && !customReady);
 }
 
 function applyDemoDefaults() {
@@ -129,7 +116,11 @@ function applyDemoDefaults() {
   $('spec').value = '/openapi.json';
 }
 
+let customDraft = {target:'', baseline:'', spec:'/openapi.json', authorized:false};
+let demoGoal = 'lifecycle';
 function setEnvironment(next) {
+  if (environment === 'custom') customDraft = {target:$('target').value,baseline:$('baseline').value,spec:$('spec').value,authorized:$('authorized').checked};
+  else demoGoal = $('goal').value;
   environment = next;
   document.querySelectorAll('.env-card').forEach((card) => {
     card.classList.toggle('active', card.dataset.env === next);
@@ -137,16 +128,15 @@ function setEnvironment(next) {
   });
   $('demo-section').classList.toggle('hidden', next !== 'demo');
   $('custom-section').classList.toggle('hidden', next !== 'custom');
-
+  document.querySelectorAll('.suggestion-chip').forEach(chip => chip.classList.toggle('hidden', next === 'custom' && chip.dataset.goal !== 'contracts'));
   if (next === 'demo') {
     applyDemoDefaults();
     $('ready-title').textContent = 'Environment ready';
     $('ops-count').textContent = '8 API operations available';
+    setGoal(demoGoal, document.querySelector(`.suggestion-chip[data-goal="${demoGoal}"]`)?.dataset.text);
   } else {
-    $('ready-title').textContent = 'Self-hosted setup';
-    $('ops-count').textContent = config.serverless
-      ? 'Custom API is available in the self-hosted edition'
-      : 'Connect your own target and optional baseline';
+    $('target').value=customDraft.target; $('baseline').value=customDraft.baseline; $('spec').value=customDraft.spec; $('authorized').checked=customDraft.authorized;
+    setGoal('contracts', 'Validate response contracts across public GET endpoints and compare against an optional reference release.');
   }
   modeHint();
 }
@@ -178,7 +168,7 @@ function render() {
 
   setStatus(report?.status || 'ready');
   $('m-checks').textContent = done ? checks.length : '—';
-  $('m-checks-sub').textContent = done ? `${requests.length} HTTP requests` : 'Awaiting execution';
+  $('m-checks-sub').textContent = done ? `${report.request_count_including_discovery ?? requests.length} HTTP requests` : 'Awaiting execution';
   $('m-pass').textContent = done ? percentPassed(checks) : '—';
   $('m-bugs').textContent = done ? findings.length : '—';
   $('m-cover').textContent = done ? `${report.covered_operations}/${report.total_operations}` : '—';
@@ -226,10 +216,11 @@ function renderOverview(report) {
         <h3>Regression summary</h3>
         <div class="summary-row"><span>New regressions</span><b>${regressionCount}</b></div>
         <div class="summary-row"><span>Existing / unbaselined</span><b>${Math.max(0, findings.length - regressionCount)}</b></div>
-        <div class="summary-row"><span>HTTP requests</span><b>${report.requests.length}</b></div>
+        <div class="summary-row"><span>HTTP requests</span><b>${report.request_count_including_discovery ?? report.requests.length}</b></div>
         <div class="summary-row"><span>Duration</span><b>${report.finished ? `${Math.max(0, Math.round((new Date(report.finished) - new Date(report.started)) / 100) / 10)} s` : '—'}</b></div>
         <div class="summary-row"><span>Runtime</span><b>${esc(report.model?.sdk_version ? `SDK ${report.model.sdk_version}` : (report.mode === 'agent' ? 'OpenMinion AI' : 'Deterministic QA'))}</b></div>
         ${report.model?.selection_source ? `<div class="summary-row"><span>Selection path</span><b>${esc(({sdk_tool:'SDK tool',sdk_structured_plan:'SDK plan · app execution',none:'No verified selection'})[report.model.selection_source] || 'Unknown')}</b></div>` : ''}
+        ${report.skipped?.length ? `<div class="summary-row"><span>Skipped / inconclusive</span><b>${report.skipped.length}</b></div>` : ''}
         <div class="summary-text">${esc(summaryText)}</div>
       </section>
     </div>
@@ -396,12 +387,14 @@ function exportLocal(report, format) {
 
 async function startRun(event) {
   event.preventDefault();
-  if (running || !initialized || environment !== 'demo' || $('start').disabled) return;
+  if (running || !initialized || $('start').disabled) return;
   running = true;
   $('form-error').classList.add('hidden');
   modeHint();
 
   const payload = {
+    environment,
+    authorized: environment === 'custom' && $('authorized').checked,
     target: $('target').value.trim(),
     baseline: $('baseline').value.trim(),
     spec_path: $('spec').value.trim() || '/openapi.json',
@@ -477,6 +470,7 @@ window.addEventListener('DOMContentLoaded', () => {
   $('run-form').addEventListener('submit', startRun);
   $('mode').addEventListener('change', modeHint);
   $('depth').addEventListener('change', modeHint);
+  for (const id of ['target','baseline','spec','authorized']) $(id).addEventListener('input', modeHint);
   $('export').addEventListener('change', (event) => {
     if (current && event.target.value) exportLocal(current, event.target.value);
     event.target.value = '';

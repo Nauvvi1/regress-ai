@@ -854,3 +854,6 @@ main { margin-left: 0; }
   .content { padding-bottom: 24px; }
 }
 @media (max-width: 360px) { .topbar .brand small { display: none; } .header-meta { max-width: 145px; } }
+
+.custom-authorization {display:flex; align-items:center; gap:9px; margin-top:14px; font-size:12px; color:var(--muted,#a9b5c7); line-height:1.5;}
+.custom-authorization input {width:16px; height:16px; flex:none; accent-color:#8eb7f5;}

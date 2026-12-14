@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#10151e">
   <title>RegressAI — API quality workspace</title>
   <link rel="icon" href="/static/logo.svg">
-  <link rel="stylesheet" href="/static/style.css?v=6ac4cdb4e6c4">
-  <script defer src="/static/app.js?v=df15d1478175"></script>
+  <link rel="stylesheet" href="/static/style.css?v=981eb6f42b94">
+  <script defer src="/static/app.js?v=fdb85b439b3d"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -48,7 +48,7 @@
         </a>
         <div class="header-meta">
           <div class="engine-label"><span class="status-dot" id="sdk-dot"></span><span id="sdk-label">Checking SDK</span></div>
-          <span class="header-version">v0.2.7</span>
+          <span class="header-version">v0.2.8</span>
           <a class="header-docs" href="https://www.openminion.com/docs/" target="_blank" rel="noreferrer">OpenMinion docs <svg><use href="#i-chevron"/></svg></a>
         </div>
       </div>
@@ -97,7 +97,7 @@
               <span class="env-card-icon"><svg><use href="#i-server"/></svg></span>
               <span class="env-card-text">
                 <strong>Custom API</strong>
-                <small>Connect your own service · local edition</small>
+                <small>Connect a public HTTPS API</small>
               </span>
             </button>
           </div>
@@ -117,13 +117,14 @@
               <label>Target API
                 <div class="field"><svg><use href="#i-globe"/></svg><input id="target" type="url" placeholder="https://api.example.com/v2"></div>
               </label>
-              <label>Reference API
+              <label>Reference API (optional)
                 <div class="field"><svg><use href="#i-layers"/></svg><input id="baseline" type="url" placeholder="https://api.example.com/v1"></div>
               </label>
               <label class="span-2">OpenAPI specification
                 <div class="field"><svg><use href="#i-file"/></svg><input id="spec" placeholder="/openapi.json"></div>
               </label>
             </div>
+            <label class="custom-authorization"><input type="checkbox" id="authorized"> I am authorized to test both APIs and understand that response evidence is stored in this browser.</label>
           </div>
 
           <div class="selector-grid top-gap">

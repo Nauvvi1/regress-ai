@@ -146,4 +146,9 @@ def execute(goal,target,baseline,root,depth="extended"):
     finally:e.close()
 
 if __name__=='__main__':
-    root=Path.cwd();p=json.loads(sys.stdin.read());r=execute(p['goal'],p['target'],p['baseline'],root,p.get('depth','extended'));(root/'report.json').write_text(json.dumps(r))
+    root=Path.cwd();p=json.loads(sys.stdin.read())
+    if p.get('environment')=='custom':
+        from .custom_cloud import execute_custom
+        r=execute_custom(p,root)
+    else: r=execute(p['goal'],p['target'],p['baseline'],root,p.get('depth','extended'))
+    (root/'report.json').write_text(json.dumps(r))

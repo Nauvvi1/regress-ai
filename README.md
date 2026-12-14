@@ -43,7 +43,7 @@ flowchart TD
 
 The agent chooses from a predefined catalog (Quick: up to 2 checks; Standard: 3; Extended: 4). If the first SDK turn returns without verified checks, one additional SDK turn can return a typed plan. The application validates that plan and executes it, recording `sdk_structured_plan` rather than `sdk_tool`. Model prose cannot create findings. Deterministic mode runs the full catalog without a model.
 
-The web app is stateless: each cloud run uses temporary SDK configuration, workspace and SQLite state; the fixture is isolated per run, and history is browser-local. The public-style edition accepts only the built-in fixture, not arbitrary external targets. Source: [`cloud_worker.py`](regressai/cloud_worker.py), [`engine.py`](regressai/engine.py), [`serverless.py`](regressai/serverless.py).
+The web app is stateless: each cloud run uses temporary SDK configuration, workspace and SQLite state; the fixture is isolated per run, and history is browser-local. The hosted edition supports the built-in fixture and a bounded public Custom API mode (see below). Source: [`cloud_worker.py`](regressai/cloud_worker.py), [`engine.py`](regressai/engine.py), [`serverless.py`](regressai/serverless.py).
 
 ## Evaluation
 
@@ -84,11 +84,11 @@ The deterministic repeat [D03](evidence/research/final/reports/D03.json) found t
 With dependencies installed and Groq configured, stop the development server and run:
 
 ```bash
-python evidence/research/verify_evidence.py --source
+python evidence/research/verify_evidence.py
 python evidence/research/final/collector.py --pause 90
 ```
 
-The verifier checks 91 recorded evidence hashes and 28 measured source hashes. The collector runs the actual `/api/runs` route through FastAPI TestClient using fresh fixtures, real provider requests, a clean control and 90-second pauses after AI runs. It records reports, checks, configuration and source hashes. Keep unsuccessful and skipped trials; provider quota can interrupt a new collection.
+The verifier checks 91 recorded evidence hashes. The 28 source hashes describe the measured v0.2.7 commit; `--source` is intended for that historical checkout, not later releases. The collector runs the actual `/api/runs` route through FastAPI TestClient using fresh fixtures, real provider requests, a clean control and 90-second pauses after AI runs. It records reports, checks, configuration and source hashes. Keep unsuccessful and skipped trials; provider quota can interrupt a new collection.
 
 | Evidence | Files |
 |---|---|
@@ -107,4 +107,10 @@ The model is real, but HTTP evidence comes from an isolated fictional ASGI API w
 
 The public edition is designed for Vercel Hobby. Import the repository using the FastAPI preset and Python 3.12; confirm the function duration configuration. Set `REGRESSAI_PROVIDER=groq`, `GROQ_API_KEY`, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in Vercel environment variables. Suggested initial limits: `REGRESSAI_IP_DAILY_LIMIT=4`, `REGRESSAI_GLOBAL_DAILY_LIMIT=10`, `REGRESSAI_IP_COOLDOWN_SECONDS=240`. Redeploy, check `/api/config`, then run deterministic and real AI investigations; confirm cooldown rejection and report exports. No live Vercel or Redis validation is claimed by this local evaluation.
 
-A separate local-only edition (`python -m regressai.launch`) supports authorized external GET-only APIs. It uses a different workflow and was not part of this evaluation; do not expose it as an unrestricted public service.
+### Custom API (v0.2.8)
+
+[Hosted workspace](https://regress-ai-one.vercel.app/). Enter the public HTTPS base URL for an API you are authorized to test, an optional reference base URL, and a relative OpenAPI JSON path (default `/openapi.json`). Confirm authorization and choose Deterministic QA or AI investigation. The deterministic mode checks up to eight eligible concrete GET operations; AI uses OpenMinion's typed plan to select up to two, three or four. Responses are evaluated against the target's documented JSON schema, including the reference release when supplied. No request bodies or external credentials are accepted. The SDK receives only candidate path labels, not response bodies or hostnames. No POST, path parameters or query generation is supported in this public mode. Only a bounded subset of response schemas is supported; unsupported or failed network checks are reported as skipped, not invented findings. Failed assertions are repeated before confirmation.
+
+External requests use public IPv4 DNS pinning, verified TLS with the original hostname, no proxies or redirects, 32 KiB response and 256 KiB spec limits, and a maximum of 25 external requests per run including discovery. The existing Redis quota protects both modes of Custom API as well as demo AI. Demo Deterministic QA is unaffected. Browser history and report export can include public response evidence; do not test sensitive data. This is a bounded QA demonstration, not an unrestricted API scanner or a security audit. An authorization checkbox records the user's declaration, not independent proof of ownership.
+
+The v0.2.7 evaluation above is preserved as historical evidence. v0.2.8 adds isolated transport, admission, schema and SDK-plan tests (72 tests total, including the original 31). Those tests use controlled fixtures and mocks. A live external HTTPS/SDK run on Vercel is still to be verified. The separate local edition (`python -m regressai.launch`) remains available for explicitly configured targets.
