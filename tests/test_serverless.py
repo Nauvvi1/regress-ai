@@ -71,7 +71,7 @@ def test_sdk_adapter_with_stub_not_real_llm(monkeypatch,tmp_path):
         def __enter__(self):return self
         def __exit__(self,*args):pass
         def run(self,goal,timeout_seconds):
-            assert timeout_seconds==180
+            assert timeout_seconds==75
             self.fn(['get:/products/1','scenario:cancelled_order_payment'])
             return types.SimpleNamespace(metadata={'llm_calls_count':'7'},text='unverified claim',run_id='stub')
     monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent,tool=lambda **kw:lambda f:f))
@@ -82,7 +82,7 @@ def test_sdk_adapter_with_stub_not_real_llm(monkeypatch,tmp_path):
     cfg=json.loads((tmp_path/'.openminion/agents.json').read_text());assert cfg['providers']['openrouter']['model']=='openrouter/free' and not cfg['providers']['openrouter']['api_key']
 
 
-def test_sdk_no_tool_is_failure(monkeypatch,tmp_path):
+def test_sdk_no_tool_uses_labeled_fallback(monkeypatch,tmp_path):
     class Agent:
         def __init__(self,**opts):pass
         def __enter__(self):return self
@@ -91,7 +91,8 @@ def test_sdk_no_tool_is_failure(monkeypatch,tmp_path):
     monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent,tool=lambda **kw:lambda f:f))
     monkeypatch.setattr(cloud_worker,'version',lambda _: '0.1.25')
     r=cloud_worker.execute('contracts',TARGET,BASELINE,tmp_path)
-    assert r['status']=='failed' and not r['checks'] and not r['findings']
+    assert r['status']=='completed' and len(r['checks'])==4 and r['execution_mode']=='deterministic_fallback'
+    assert r['model']['ai_selection_succeeded'] is False
 
 
 def test_groq_config_and_gate(monkeypatch,tmp_path):
@@ -173,7 +174,7 @@ def test_worker_recovers_with_structured_plan(monkeypatch,tmp_path):
             output=None
             if len(sessions)==2:
                 assert self.opts['tools']==[] and 'forced_tools' not in self.opts
-                output=self.opts['output_type'](selection=['get:/products/1'])
+                output=self.opts['output_type'](selection=['C02'])
             return types.SimpleNamespace(metadata={'llm_calls_count':'1','tool_calls_count':'0'},run_id=f'stub-{len(sessions)}',output=output)
     monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent,tool=lambda **kw:lambda f:f))
     monkeypatch.setattr(cloud_worker,'version',lambda _: '0.1.25')
@@ -188,7 +189,7 @@ def test_worker_recovers_with_structured_plan(monkeypatch,tmp_path):
     assert not any(e['kind']=='TOOL' and e['message'].startswith('run_checks ') for e in result['events'])
 
 def test_structured_plan_rejects_unknown_or_duplicate(monkeypatch,tmp_path):
-    for i,selection in enumerate([['get:/not-real'],['get:/health','get:/health']]):
+    for i,selection in enumerate([['C99'],['C03','C03']]):
         class Agent:
             def __init__(self,**opts):self.opts=opts
             def __enter__(self):return self
@@ -200,8 +201,9 @@ def test_structured_plan_rejects_unknown_or_duplicate(monkeypatch,tmp_path):
         monkeypatch.setattr(cloud_worker,'version',lambda _: '0.1.25')
         sub=tmp_path/str(i);sub.mkdir()
         result=cloud_worker.execute('contracts',TARGET,BASELINE,sub,'quick')
-        assert result['status']=='failed' and not result['checks'] and not result['findings']
-        assert result['model']['selection_source']=='none'
+        assert result['status']=='completed' and len(result['checks'])==2
+        assert result['model']['selection_source']=='deterministic_fallback'
+        assert result['model']['selected_catalog_ids']==['get:/products/1','get:/products']
 
 def test_no_plan_after_success_or_rate_limit(monkeypatch,tmp_path):
     for i,fail in enumerate([False,True]):
@@ -220,10 +222,58 @@ def test_no_plan_after_success_or_rate_limit(monkeypatch,tmp_path):
         result=cloud_worker.execute('contracts',TARGET,BASELINE,sub,'quick')
         assert len(calls)==1
         if fail:
-            assert result['status']=='failed' and '429' in result['error']
+            assert result['status']=='completed' and result['model']['selection_source']=='deterministic_fallback'
+            assert result['model']['turns'][0]['error_code']=='provider_rate_limit'
         else:
             assert result['status']=='completed' and result['model']['selection_source']=='sdk_tool'
 
 def test_auto_fact_extraction_disabled(monkeypatch,tmp_path):
     cfg=json.loads(cloud_worker.configuration(tmp_path).read_text())
     assert cfg['brain']['auto_fact_extraction']['enabled'] is False
+
+
+import pytest
+@pytest.mark.parametrize('text,source', [('C02,C10','sdk_text_plan'),('All tests passed','deterministic_fallback'),('C99','deterministic_fallback')])
+def test_demo_reproduces_uploaded_sdk_validation_failure(monkeypatch,tmp_path,text,source):
+    class AgentOutputValidationError(Exception): pass
+    class Agent:
+        def __init__(self,**opts): self.opts=opts
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def run(self,*args,**kwargs):
+            if 'forced_tools' in self.opts:
+                return types.SimpleNamespace(metadata={'llm_calls_count':'2','tool_calls_count':'0','brain_status':'waiting_user','run_state':'completed'},run_id='stub-tool')
+            if 'output_type' in self.opts: raise AgentOutputValidationError('private response')
+            return types.SimpleNamespace(metadata={'llm_calls_count':'1','tool_calls_count':'0'},text=text,run_id='stub-text')
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent,tool=lambda **kw:lambda f:f))
+    monkeypatch.setattr(cloud_worker,'version',lambda _: '0.1.25')
+    result=cloud_worker.execute('explore',TARGET,BASELINE,tmp_path,'extended')
+    assert result['status']=='completed' and result['model']['selection_source']==source
+    assert result['model']['attempts']==3 and result['model']['turns'][1]['error_code']=='sdk_output_validation'
+    assert result['requests'] and result['findings']
+    assert 'private response' not in json.dumps(result)
+    if source=='deterministic_fallback':
+        assert len(result['checks'])==4 and result['execution_mode']=='deterministic_fallback'
+        assert not result['model']['ai_selection_succeeded']
+    else:
+        assert len(result['checks'])==2 and result['execution_mode']=='agent'
+        assert result['model']['ai_selection_succeeded']
+        assert result['model']['usage']['tool_calls_count']=='0'
+
+
+def test_demo_raw_plan_recovery(monkeypatch,tmp_path):
+    class AgentOutputValidationError(Exception):
+        raw_text='{"selection":["C02","C09"]}'
+    class Agent:
+        def __init__(self,**opts): self.opts=opts
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def run(self,*args,**kwargs):
+            if 'forced_tools' in self.opts: return types.SimpleNamespace(metadata={},run_id='stub')
+            assert 'output_type' in self.opts
+            raise AgentOutputValidationError('private')
+    monkeypatch.setitem(sys.modules,'openminion',types.SimpleNamespace(Agent=Agent,tool=lambda **kw:lambda f:f))
+    monkeypatch.setattr(cloud_worker,'version',lambda _: '0.1.25')
+    r=cloud_worker.execute('explore',TARGET,BASELINE,tmp_path,'quick')
+    assert r['status']=='completed' and r['model']['selection_source']=='sdk_validated_raw_plan'
+    assert r['model']['attempts']==2 and len(r['checks'])==2 and len(r['findings'])==2

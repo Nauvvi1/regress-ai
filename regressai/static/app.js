@@ -94,7 +94,7 @@ function modeHint() {
   const mode = $('mode').value;
   const custom = environment === 'custom';
   const available = !!config.custom_ready;
-  $('mode-hint').textContent = custom ? (mode === 'agent' ? 'OpenMinion selects GET checks. If no valid plan is returned, QA runs in fallback mode.' : 'Up to 8 concrete GET checks without a model.') : '';
+  $('mode-hint').textContent = custom ? (mode === 'agent' ? 'OpenMinion selects GET checks. If no valid plan is returned, QA runs in fallback mode.' : 'Up to 8 concrete GET checks without a model.') : (mode === 'agent' ? 'OpenMinion selects fixture checks. If no valid selection is returned, QA runs in fallback mode.' : '');
   $('mode-hint').classList.toggle('hidden', !custom);
   $('start').innerHTML = icon(running ? 'activity' : 'circle-play') + (running ? 'Running…' : 'Run investigation');
   document.querySelectorAll('.env-card, .suggestion-chip, #mode, #scenario, #instructions, #target, #baseline, #spec').forEach(node => { node.disabled = running; });

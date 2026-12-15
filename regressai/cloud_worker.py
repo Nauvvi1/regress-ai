@@ -4,6 +4,7 @@ from pathlib import Path
 from importlib.metadata import version
 from .cloud_engine import make_engine, finish, GOALS, PROBES
 from .engine import SCENARIOS
+from .custom_cloud import _sdk_failure, _validate_ids, _text_selection
 
 from .cloud_provider import selected_provider
 
@@ -46,12 +47,12 @@ def execute(goal,target,baseline,root,depth="extended"):
         numeric_keys=('llm_calls_count','tool_calls_count','total_input_tokens_used','total_output_tokens_used','elapsed_ms')
         def execute_batch(valid, source):
             nonlocal selection_source
-            if e.checks:
+            if e.checks or selected:
                 return json.dumps({'status':'already_executed','checks':len(e.checks)})
             selection_source=source
             selected.extend(valid)
-            e.log('TOOL' if source=='sdk_tool' else 'PLAN',
-                  ('run_checks ' if source=='sdk_tool' else 'Validated SDK structured plan; app executes ')+', '.join(valid))
+            e.log('TOOL' if source=='sdk_tool' else 'FALLBACK' if source=='deterministic_fallback' else 'PLAN',
+                  ('run_checks ' if source=='sdk_tool' else 'Deterministic fallback; app executes ' if source=='deterministic_fallback' else 'Validated '+source+'; app executes ')+', '.join(valid))
             results=[]
             for choice in valid:
                 c=e.probe(candidates[choice]) if choice.startswith('get:') else e.scenario(candidates[choice])
@@ -60,7 +61,7 @@ def execute(goal,target,baseline,root,depth="extended"):
         @tool(min_scope='READ_ONLY',idempotent=True)
         def run_checks(selection: list[str]) -> str:
             """Select distinct catalog IDs. Executes isolated fixture checks; no external I/O or real writes. The server applies the requested check budget."""
-            if e.checks:
+            if e.checks or selected:
                 return json.dumps({'status':'already_executed','checks':len(e.checks)})
             if not isinstance(selection,list):
                 e.log('TOOL','run_checks rejected: expected a list of catalog IDs')
@@ -93,38 +94,79 @@ def execute(goal,target,baseline,root,depth="extended"):
                     'run_id':str(getattr(result,'run_id','') or '')[:100],
                     'usage':usage,'attempts':attempts,'turns':turns,'selection_source':selection_source,
                     'selected_catalog_ids':selected,
-                    'summary':f'Model-selected batch ({selection_source}): {len(e.checks)} independently evaluated checks, {len(e.findings)} confirmed findings. Free-text model claims are not included.'}
+                    'ai_selection_succeeded':selection_source in ('sdk_tool','sdk_structured_plan','sdk_text_plan','sdk_validated_raw_plan'),
+                    'summary':f'{selection_source}: {len(e.checks)} independently evaluated checks, {len(e.findings)} confirmed findings. Free-text model claims are not included.',
+                    'usage_note':'Observed completed SDK turns only; failed/aborted turn usage may be missing.'}
         goal_text=GOALS[goal].replace('up to four', f'up to {limit}')
+        last_error='SDK did not select verified checks.'
+        retry=True
+        def fail_turn(path,exc):
+            code,message,can_retry=_sdk_failure(exc)
+            turns.append({'path':path,'status':'failed','error_code':code,'usage':{},'verified_checks':len(e.checks)})
+            e.log('SDK',f'{path}: {message}')
+            return message,can_retry,code
         attempts+=1
-        with Agent(instructions=prompt,tools=[run_checks],forced_tools=['run_checks'],config_path=str(cfg),session_id='regressai-'+e.run_id) as agent:
-            result=agent.run(goal_text,timeout_seconds=180)
-        record_turn(result,'sdk_tool')
-        model=model_record()
-        if not e.checks:
+        try:
+            with Agent(instructions=prompt,tools=[run_checks],forced_tools=['run_checks'],config_path=str(cfg),session_id='regressai-'+e.run_id) as agent:
+                result=agent.run(goal_text,timeout_seconds=75)
+            record_turn(result,'sdk_tool')
+        except Exception as exc:
+            last_error,retry,_=fail_turn('sdk_tool',exc)
+        # Short aliases reduce the burden on the model; the engine still accepts
+        # only canonical IDs from the fixed isolated fixture catalog.
+        aliases={f'C{i:02d}':key for i,key in enumerate(candidates,1)}
+        catalog=json.dumps(aliases)
+        plan_prompt=('Select checks only; do not execute tools or report findings. Return exactly one JSON object with the single field selection, a list of 1-'+str(limit)+' distinct exact catalog IDs. Example: {"selection":["C01"]}. Catalog: '+catalog+'. Put highest priority first.')
+        text_prompt=('Select checks only; do not execute tools or report findings. Return only 1-'+str(limit)+' distinct IDs separated by commas, for example C01. No prose or reasoning in the final answer. Catalog: '+catalog+'. Put highest priority first.')
+        for path,request in (('sdk_structured_plan',plan_prompt),('sdk_text_plan',text_prompt)):
+            if e.checks or selected or not retry: break
             remaining=int(deadline-time.monotonic())
-            if remaining>=15:
-                attempts+=1
-                e.log('SDK','No verified tool checks on first turn; requesting one validated structured plan via SDK')
-                plan_prompt=('Select checks only; do not execute tools or report findings. Return a JSON object with the single field selection, a list of 1-'+str(limit)+' distinct exact catalog IDs. Catalog: '+', '.join(candidates)+'. Put highest priority first.')
-                # Fresh session; a typed SDK result is not a tool invocation. Never count it as one.
-                with Agent(instructions=plan_prompt,tools=[],output_type=CheckPlan,config_path=str(cfg),session_id='regressai-'+e.run_id+'-plan') as agent:
-                    result=agent.run(goal_text,timeout_seconds=remaining)
-                record_turn(result,'sdk_structured_plan')
-                model=model_record()
+            if remaining<15: break
+            attempts+=1
+            e.log('SDK','No verified tool checks; requesting '+path+' via SDK')
+            ids=None; source=path
+            try:
+                opts={'instructions':request,'tools':[],'config_path':str(cfg),'session_id':'regressai-'+e.run_id+'-'+path}
+                if path=='sdk_structured_plan': opts['output_type']=CheckPlan
+                with Agent(**opts) as agent:
+                    result=agent.run(goal_text+' '+request,timeout_seconds=min(45,remaining))
+                record_turn(result,path)
                 output=getattr(result,'output',None)
-                if isinstance(output,CheckPlan):
-                    ids=output.selection
-                    if 1<=len(ids)<=limit and len(set(ids))==len(ids) and all(x in candidates for x in ids):
-                        execute_batch(ids,'sdk_structured_plan')
-                        turns[-1]['verified_checks']=len(e.checks)
-                    else:
-                        e.log('PLAN','Structured plan rejected: duplicate, invalid or out-of-budget IDs')
-                else:
-                    e.log('PLAN','Structured plan rejected: missing validated SDK output')
-                model=model_record()
-        if not e.checks: raise RuntimeError('No verified fixture checks executed after bounded agent attempts')
-        e.log('SDK','Model turn returned; '+str(len(e.checks))+' independently evaluated checks')
-        return finish(e,'agent',model=model)
+                ids=_validate_ids(output.selection,aliases,limit) if path=='sdk_structured_plan' and isinstance(output,CheckPlan) else None
+                if path=='sdk_text_plan': ids=_text_selection(getattr(result,'text',None),aliases,limit)
+                if ids is None:
+                    turns[-1].update(status='failed',error_code='invalid_plan')
+                    last_error='SDK returned an invalid or missing selection.'
+                    e.log('PLAN',last_error)
+            except Exception as exc:
+                last_error,retry,code=fail_turn(path,exc)
+                if code=='sdk_output_validation':
+                    ids=_text_selection(getattr(exc,'raw_text',None),aliases,limit)
+                    if ids is not None: source='sdk_validated_raw_plan'
+            if ids is not None:
+                turns[-1]['status']='validated_raw' if source=='sdk_validated_raw_plan' else 'validated'
+                # Execution is outside the SDK exception handler: QA failures must not
+                # be mislabeled as an invalid AI plan or silently trigger another run.
+                execute_batch([aliases[x] for x in ids],source)
+                turns[-1]['verified_checks']=len(e.checks)
+                break
+        if not e.checks and not selected:
+            priorities={
+                'contracts':['get:/products/1','get:/products','get:/health','get:/coupons/WELCOME'],
+                'lifecycle':['scenario:read_after_write','scenario:cancelled_order_payment','scenario:duplicate_order','scenario:valid_order_payment'],
+                'validation':['scenario:negative_quantity','scenario:stock_limit','scenario:duplicate_order','scenario:unknown_coupon'],
+                'explore':['get:/products/1','scenario:negative_quantity','scenario:read_after_write','scenario:cancelled_order_payment'],
+            }
+            e.log('FALLBACK',last_error+' Running deterministic checks within the requested depth; not AI-selected.')
+            execute_batch(priorities[goal][:limit],'deterministic_fallback')
+        if not e.checks or len(e.checks)!=len(selected):
+            raise RuntimeError('No complete verified fixture batch executed')
+        model=model_record()
+        if selection_source=='deterministic_fallback': model['fallback_reason']=last_error
+        e.log('SDK',str(len(e.checks))+' independently evaluated checks; selection='+selection_source)
+        report=finish(e,'agent',model=model)
+        report['execution_mode']='deterministic_fallback' if selection_source=='deterministic_fallback' else 'agent'
+        return report
     except Exception as exc:
         # Avoid leaking key, provider payload or local paths.
         kind=type(exc).__name__
